@@ -2,6 +2,7 @@
 <html lang="ur" dir="rtl"><head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>گنا فصل حساب کتاب 2026–2027</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--bg:#f3f6f4;--card:#fff;--green:#176534;--blue:#1769aa;--red:#b42318;--text:#17221b;--muted:#66736a;--border:#dce5de}
 *{box-sizing:border-box;font-family:"Noto Nastaliq Urdu","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif}
@@ -24,6 +25,23 @@ label{display:block;font-weight:bold;font-size:14px}
 @media(max-width:430px){.grid{grid-template-columns:1fr}.tabs button{font-size:13px;padding:9px 5px}}
 </style></head><body>
 <header><h1>🌱 گنا فصل حساب کتاب (2026–2027)</h1><div>پاس بک نمبر: 01-00401 | پلاٹس، لیبر اور ٹریکٹر کا ریکارڈ</div></header>
+<div class="card" id="cloudCard">
+<h2>☁️ آن لائن بیک اَپ / اکاؤنٹ</h2>
+<p class="small" id="cloudStatus">بیک اَپ استعمال کرنے کے لیے نئی ای میل اور پاس ورڈ سے اکاؤنٹ بنائیں یا لاگ اِن کریں۔</p>
+<div id="authFields">
+<label>ای میل</label><input id="authEmail" type="email" autocomplete="email" placeholder="اپنی نئی ای میل درج کریں">
+<label>پاس ورڈ</label><input id="authPassword" type="password" autocomplete="new-password" minlength="8" placeholder="کم از کم 8 حروف">
+<div class="actions">
+<button class="btn" type="button" onclick="authAction('signup')">نیا اکاؤنٹ بنائیں</button>
+<button class="blue" type="button" onclick="authAction('login')">لاگ اِن</button>
+</div>
+</div>
+<div class="actions" id="authSignedIn" style="display:none">
+<button class="blue" type="button" onclick="syncNow()">ابھی بیک اَپ کریں</button>
+<button class="gray" type="button" onclick="signOutCloud()">لاگ آؤٹ</button>
+</div>
+<p class="small">اہم: پاس ورڈ کسی کے ساتھ شیئر نہ کریں۔ اپنی ای میل تک رسائی بھی محفوظ رکھیں۔</p>
+</div>
 <div class="card"><div class="actions">
 <button class="blue" onclick="downloadBackup()">مکمل بیک اپ ڈاؤن لوڈ</button>
 <button class="gray" onclick="document.getElementById('backupFile').click()">بیک اپ درآمد کریں</button>
@@ -55,6 +73,91 @@ label{display:block;font-weight:bold;font-size:14px}
 <section id="rates" class="section"><div class="card"><h2>ریٹس کی تبدیلی (روپے فی من)</h2><div class="grid"><div><label>لیبر ریٹ</label><input id="laborRate" type="number" step="0.01"></div><div><label>ٹریکٹر ریٹ</label><input id="tractorRate" type="number" step="0.01"></div></div><button class="btn" onclick="saveRates()">ریٹس محفوظ کریں</button><p class="small">ریٹ کی تبدیلی آئندہ حساب پر لاگو ہوگی؛ پہلے سے درج CPR کی رقم تبدیل نہیں ہوگی۔</p></div></section>
 <section id="history" class="section"><div class="card"><h2>نئی ادائیگی درج کریں</h2><div class="grid"><div><label>شعبہ</label><select id="payRole" onchange="fillPaymentNames()"><option value="labor">لیبر</option><option value="tractor">ٹریکٹر</option></select></div><div><label>نام</label><select id="payName"></select></div><div><label>تاریخ</label><input id="payDate" type="date"></div><div><label>رقم</label><input id="payAmount" type="number" min="1"></div></div><label>تفصیل</label><input id="payNote" placeholder="ایڈوانس / ادائیگی کی تفصیل"><button class="btn" onclick="addPayment()">ادائیگی محفوظ کریں</button></div><div class="card"><h2>ادائیگیوں کا ریکارڈ</h2><div class="tablewrap"><table><thead><tr><th>شعبہ</th><th>نام</th><th>تاریخ</th><th>رقم</th><th>تفصیل</th></tr></thead><tbody id="paymentRows"></tbody></table></div></div></section>
 <script>
+
+const SUPABASE_URL='https://gvigzswkwdehmamszslb.supabase.co';
+const SUPABASE_KEY='sb_publishable_5SFKxTPOQJKdDUnplSkE1A_iDh4e3Hf';
+const HAD_LOCAL_DATA=!!localStorage.getItem('sugarcane_2026_2027_v3');
+let sbClient=null, cloudUser=null, cloudSyncTimer=null, cloudBusy=false, skipCloudSave=false;
+function cloudStatus(message){const el=document.getElementById('cloudStatus');if(el)el.textContent=message}
+function updateAuthUI(){
+ const signed=!!cloudUser;
+ document.getElementById('authFields').style.display=signed?'none':'block';
+ document.getElementById('authSignedIn').style.display=signed?'flex':'none';
+ cloudStatus(signed?'لاگ اِن ہیں: '+cloudUser.email+' — ریکارڈ خودکار طور پر بیک اَپ ہوگا۔':'بیک اَپ کے لیے اپنی ای میل اور پاس ورڈ سے لاگ اِن کریں۔');
+}
+async function authAction(mode){
+ const email=document.getElementById('authEmail').value.trim();
+ const password=document.getElementById('authPassword').value;
+ if(!email||!password||password.length<8){alert('درست ای میل اور کم از کم 8 حروف کا پاس ورڈ درج کریں۔');return}
+ cloudStatus('براہِ کرم انتظار کریں…');
+ try{
+  const result=mode==='signup'
+   ? await sbClient.auth.signUp({email,password})
+   : await sbClient.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(mode==='signup'&&!result.data.session){
+   cloudStatus('اکاؤنٹ بن گیا۔ اپنی ای میل کھولیں اور تصدیقی لنک پر کلک کریں، پھر واپس آ کر لاگ اِن کریں۔');
+   alert('اکاؤنٹ بن گیا۔ اپنی ای میل میں تصدیقی پیغام دیکھیں۔ تصدیق کے بعد لاگ اِن کریں۔');
+   return;
+  }
+  cloudUser=result.data.user||result.data.session?.user||null;
+  updateAuthUI();
+  if(cloudUser)await syncOnLogin();
+ }catch(e){cloudStatus('مسئلہ: '+(e.message||'لاگ اِن نہیں ہو سکا'));alert('لاگ اِن میں مسئلہ: '+(e.message||e))}
+}
+async function syncOnLogin(){
+ if(!cloudUser||cloudBusy)return;
+ cloudBusy=true;cloudStatus('کلاؤڈ بیک اَپ چیک ہو رہا ہے…');
+ try{
+  const {data:row,error}=await sbClient.from('sugarcane_backup').select('backup_data').eq('user_id',cloudUser.id).maybeSingle();
+  if(error)throw error;
+  if(row&&row.backup_data){
+   if(!HAD_LOCAL_DATA){
+    skipCloudSave=true;data=row.backup_data;localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
+    cloudStatus('کلاؤڈ سے آپ کا ریکارڈ اس موبائل پر واپس آ گیا ہے۔');
+   }else{
+    const useCloud=confirm('آپ کے اکاؤنٹ میں پہلے سے کلاؤڈ بیک اَپ موجود ہے۔ OK دبائیں تو کلاؤڈ والا ریکارڈ اس موبائل پر آئے گا۔ Cancel دبائیں تو اس موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگا۔');
+    if(useCloud){skipCloudSave=true;data=row.backup_data;localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();cloudStatus('کلاؤڈ بیک اَپ اس موبائل پر بحال ہو گیا۔')}
+    else{await syncNow();}
+   }
+  }else{await syncNow();cloudStatus('آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔')}
+ }catch(e){skipCloudSave=false;cloudStatus('بیک اَپ میں مسئلہ: '+(e.message||e));console.error(e)}
+ finally{cloudBusy=false}
+}
+async function syncNow(){
+ if(!cloudUser){alert('پہلے لاگ اِن کریں۔');return}
+ try{
+  cloudStatus('ریکارڈ محفوظ ہو رہا ہے…');
+  const {error}=await sbClient.from('sugarcane_backup').upsert({user_id:cloudUser.id,backup_data:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;
+  cloudStatus('☁️ بیک اَپ کامیاب — '+new Date().toLocaleString());
+ }catch(e){cloudStatus('بیک اَپ ناکام: '+(e.message||e));alert('بیک اَپ میں مسئلہ: '+(e.message||e))}
+}
+function scheduleCloudSync(){
+ if(!cloudUser||skipCloudSave)return;
+ clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>syncNow(),1200);
+}
+async function signOutCloud(){
+ if(!confirm('کیا آپ لاگ آؤٹ کرنا چاہتے ہیں؟'))return;
+ const {error}=await sbClient.auth.signOut();
+ if(error){alert(error.message);return}
+ cloudUser=null;updateAuthUI();
+}
+async function initCloud(){
+ try{
+  if(!window.supabase){cloudStatus('آن لائن بیک اَپ لائبریری لوڈ نہیں ہوئی۔ انٹرنیٹ چیک کریں۔');return}
+  sbClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const {data:sessionData,error}=await sbClient.auth.getSession();if(error)throw error;
+  cloudUser=sessionData.session?.user||null;updateAuthUI();
+  if(cloudUser)await syncOnLogin();
+  sbClient.auth.onAuthStateChange((event,session)=>{
+   cloudUser=session?.user||null;updateAuthUI();
+   if(cloudUser&&event!=='INITIAL_SESSION')setTimeout(()=>syncOnLogin(),0);
+  });
+ }catch(e){cloudStatus('Supabase سے رابطہ نہیں ہو سکا: '+(e.message||e))}
+}
+
 const KEY='sugarcane_2026_2027_v3';
 const seed={"laborRatePerMaund":30,"tractorRatePerMaund":50,"plots":["اوکاڑہ بیمہ","اوکاڑہ موڑ","اوکاڑہ وٹوچوک","اوکاڑہ کوٹ","اوکاڑہ دریا پار","اوکاڑہ کوٹھی","چنار موڈ","چنار بیمہ","چنار درپار","چنار کوٹ","چنار وٹو چوک","چنار کوٹھی"],"laborers":[{"name":"ننھا","paid":5000},{"name":"صدی","paid":30000},{"name":"صابر","paid":50000},{"name":"سہو","paid":0}],"tractors":[{"name":"ہستہ","paid":12000},{"name":"سخاوت","paid":30000},{"name":"کالی","paid":30000},{"name":"سہو","paid":0}],"cprEntries":[{"plot":"اوکاڑہ موڑ","cpr":"628","date":"2026-11-30","weight":17440,"amount":158486,"tractor":"سخاوت","labor":"صدی","note":""},{"plot":"اوکاڑہ موڑ","cpr":"850","date":"2026-12-01","weight":20085,"amount":182522.4375,"tractor":"کالی","labor":"صابر","note":""},{"plot":"اوکاڑہ کوٹھی","cpr":"398","date":"2026-11-29","weight":13775,"amount":128279.6875,"tractor":"ہستہ","labor":"ننھا","note":""}],"payments":[{"role":"labor","name":"ننھا","amount":5000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صدی","amount":30000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صابر","amount":50000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"tractor","name":"ہستہ","amount":12000,"date":"2026-11-28","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-11-29","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-11-30","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"}]};
 let data;
@@ -74,7 +177,7 @@ else{
  seed.cprEntries.forEach(x=>{if(!data.cprEntries.some(y=>y.plot===x.plot&&String(y.cpr)===String(x.cpr)))data.cprEntries.push(x)});
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
-function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK')}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
 function showTab(id,btn){
@@ -127,5 +230,5 @@ function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileRead
 function downloadCSV(){let rows=[['Plot','CPR','Date','Weight kg','Amount','Tractor','Labor','Note'],...data.cprEntries.map(x=>[x.plot,x.cpr,x.date,x.weight,x.amount,x.tractor,x.labor,x.note])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-records.csv';a.click();URL.revokeObjectURL(a.href)}
 document.getElementById('cprDate').value=new Date().toISOString().slice(0,10);
 document.getElementById('payDate').value=new Date().toISOString().slice(0,10);
-save();renderAll();
+save();renderAll();initCloud();
 </script></body></html>
