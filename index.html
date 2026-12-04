@@ -1,182 +1,161 @@
-
 <!DOCTYPE html>
 <html lang="ur" dir="rtl">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>گنا حساب کتاب 2026-2027</title>
+<title>گنا فصل حساب کتاب 2026–2027</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
-body{font-family:Arial,sans-serif;background:#f1f5f1;margin:0;padding:12px;color:#222}
-header{background:#176534;color:white;padding:18px;border-radius:12px;text-align:center}
-.card{background:white;padding:15px;margin:12px 0;border-radius:12px;box-shadow:0 2px 7px #ddd}
-h3{color:#176534;margin-top:5px}
-input,select,button{width:100%;padding:12px;margin:6px 0;border:1px solid #ccc;border-radius:8px;font-size:16px;box-sizing:border-box}
-button{background:#176534;color:white;border:0;font-weight:bold}
-.delete{background:#b42318}
-.edit{background:#2563eb}
-label{font-weight:bold}
-table{width:100%;border-collapse:collapse;font-size:13px}
-td,th{border:1px solid #ddd;padding:8px;text-align:center}
-th{background:#176534;color:white}
-.total{font-size:18px;color:#176534;font-weight:bold}
+:root{--bg:#f3f6f4;--card:#fff;--green:#176534;--green2:#e7f5eb;--blue:#1769aa;--red:#b42318;--text:#17221b;--muted:#66736a;--border:#dce5de}
+*{box-sizing:border-box;font-family:"Noto Nastaliq Urdu","Noto Sans Arabic","Segoe UI",Tahoma,sans-serif}
+body{margin:0;padding:14px;background:var(--bg);color:var(--text);line-height:1.7}
+header{background:var(--green);color:white;padding:18px;border-radius:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:1.4rem;margin:0}header .meta{font-size:.9rem;opacity:.92}
+button{border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;font-size:.9rem}
+button:focus,input:focus,select:focus{outline:2px solid #76b88a;outline-offset:1px}
+.btn{background:var(--green);color:white}.btn-blue{background:var(--blue);color:white}.btn-gray{background:#59645d;color:white}.btn-red{background:#b42318;color:white}
+.actions,.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tabs{margin:0 0 16px}
+.tab-btn{background:#fff;color:var(--text);border:1px solid var(--border)}
+.tab-btn.active{background:var(--green);color:white;border-color:var(--green)}
+.section{display:none}.section.active{display:block}
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);padding:15px;border-radius:12px;border-right:4px solid var(--green);box-shadow:0 1px 4px #0000000a;min-width:0}
+.kpi.blue{border-color:var(--blue)}.kpi.red{border-color:var(--red)}
+.kpi-title{font-size:.86rem;color:var(--muted)}.kpi-value{font-size:1.25rem;font-weight:800;overflow-wrap:anywhere}.sub{font-size:.8rem;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.card{background:var(--card);padding:16px;border-radius:12px;box-shadow:0 1px 4px #0000000a;margin-bottom:15px;min-width:0}
+h2{font-size:1.08rem;margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.chartbox{height:280px;position:relative}
+.table-wrap{width:100%;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:680px;font-size:.88rem}
+th,td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+th{background:#f5f8f6}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+label{display:block;font-size:.87rem;font-weight:700;margin-bottom:4px}
+input,select{width:100%;padding:10px;border:1px solid var(--border);border-radius:7px;background:white;color:var(--text);min-height:42px}
+.notice{padding:10px 12px;border-radius:8px;background:#fff8e1;color:#6b4f00;margin-bottom:12px;font-size:.88rem}
+.status{font-weight:700}.positive{color:#176534}.negative{color:var(--red)}
+.small{font-size:.82rem;color:var(--muted)}
+@media(max-width:760px){body{padding:9px}header{padding:14px}h1{font-size:1.15rem}.grid2{grid-template-columns:1fr}.chartbox{height:240px}.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:11px}.kpi-value{font-size:1.05rem}.tabs .tab-btn{flex:1 1 45%;padding:9px 7px}}
+@media(max-width:420px){.kpi-grid{grid-template-columns:1fr 1fr}.actions button{flex:1 1 100%}}
 </style>
 </head>
 <body>
-
 <header>
-<h2>🌱 گنا حساب کتاب</h2>
-2026-2027
+ <div><h1>گنا فصل حساب کتاب (2026–2027)</h1><div class="meta">پاس بک نمبر: 01-00401 | پلاٹس، لیبر اور ٹریکٹر کا ریکارڈ</div></div>
+ <div class="actions"><button class="btn-blue" onclick="exportCSV()">CSV ڈاؤن لوڈ کریں</button><button class="btn-gray" onclick="exportBackup()">مکمل بیک اپ</button><button class="btn-gray" onclick="document.getElementById('backupImportInput').click()">بیک اپ درآمد کریں</button><input id="backupImportInput" type="file" accept="application/json,.json" hidden onchange="importBackupFile(event)"><button class="btn-red" onclick="resetData()">اصل ڈیٹا بحال کریں</button></div>
 </header>
+<div class="card" id="cloudPanel">
+ <h2>Google Drive خودکار بیک اپ</h2>
+ <p class="small">Google Cloud Console سے OAuth Client ID حاصل کر کے درج کریں اور ویب سائٹ HTTPS پر چلائیں۔</p>
+ <div class="actions"><button class="btn-blue" onclick="connectGoogleDrive()">Google Drive سے منسلک / ہم آہنگ کریں</button><button class="btn-gray" onclick="manualCloudBackup()">ابھی بیک اپ کریں</button></div>
+ <p id="cloudStatus" class="status" aria-live="polite">حالت: ابھی منسلک نہیں۔</p>
+</div>
+<nav class="tabs">
+ <button class="tab-btn active" onclick="switchTab('dashboard',this)">خلاصہ اور گراف</button>
+ <button class="tab-btn" onclick="switchTab('plots',this)">پلاٹس اور وزن</button>
+ <button class="tab-btn" onclick="switchTab('accounts',this)">لیبر اور ٹریکٹر کھاتہ</button>
+ <button class="tab-btn" onclick="switchTab('workers',this)">ورکرز مینیجمنٹ</button>
+ <button class="tab-btn" onclick="switchTab('rates',this)">ریٹس کی تبدیلی</button>
+ <button class="tab-btn" onclick="switchTab('cpr',this)">نیا CPR</button>
+ <button class="tab-btn" onclick="switchTab('history',this)">ادائیگیوں کی تاریخ</button>
+</nav>
 
-<div class="card">
-<h3>⚙️ فی من ریٹ</h3>
-<label>فی من قیمت (روپے)</label>
-<input type="number" id="rate" value="400">
-<button onclick="saveRate()">ریٹ محفوظ کریں</button>
-</div>
+<section id="dashboard" class="section active">
+ <div class="kpi-grid" id="kpiContainer"></div>
+</section>
 
-<div class="card">
-<h3>👨‍🌾 کسان کا نام</h3>
-<input id="farmer" placeholder="کسان کا نام لکھیں">
-<button onclick="addFarmer()">کسان شامل کریں</button>
-<select id="farmerList" onchange="selectFarmer()">
-<option value="">کسان منتخب کریں</option>
-</select>
-<button class="edit" onclick="renameFarmer()">نام تبدیل کریں</button>
-</div>
+<section id="workers" class="section">
+ <div class="card"><h2>نئے ورکر کا اندراج</h2>
+  <div class="form-grid">
+   <div><label for="newWorkerRole">شعبہ</label><select id="newWorkerRole"><option value="labor">لیبر</option><option value="tractor">ٹریکٹر</option></select></div>
+   <div><label for="newWorkerName">ورکر کا نام</label><input type="text" id="newWorkerName" placeholder="نام درج کریں"></div>
+  </div>
+  <button class="btn" onclick="addWorker()">ورکر شامل کریں</button>
+ </div>
+ <div class="card"><h2>موجودہ لیبر / ٹریکٹر کا نام تبدیل کریں</h2>
+  <div class="form-grid">
+   <div><label for="editWorkerRole">شعبہ</label><select id="editWorkerRole" onchange="loadWorkerNames()"><option value="labor">لیبر</option><option value="tractor">ٹریکٹر</option></select></div>
+   <div><label for="editWorkerSelect">موجودہ نام</label><select id="editWorkerSelect"></select></div>
+   <div><label for="editWorkerName">نیا نام</label><input type="text" id="editWorkerName" placeholder="نیا نام درج کریں"></div>
+  </div>
+  <button class="btn-blue" onclick="renameWorker()">نام تبدیل کریں</button>
+ </div>
+</section>
 
-<div class="card">
-<h3>⚖️ گنے کا وزن درج کریں</h3>
-<label>وزن (من)</label>
-<input type="number" id="weight" placeholder="وزن لکھیں">
-<label>تاریخ</label>
-<input type="date" id="date">
-<button onclick="addRecord()">ریکارڈ محفوظ کریں</button>
-</div>
-
-<div class="card">
-<h3>📊 حساب کتاب</h3>
-<div class="total" id="summary">کل وزن: 0 من<br>کل رقم: 0 روپے</div>
-</div>
-
-<div class="card">
-<h3>📋 تمام ریکارڈ</h3>
-<div style="overflow-x:auto">
-<table>
-<thead>
-<tr>
-<th>نام</th><th>تاریخ</th><th>وزن</th><th>ریٹ</th><th>رقم</th><th>حذف</th>
-</tr>
-</thead>
-<tbody id="records"></tbody>
-</table>
-</div>
-</div>
+<section id="rates" class="section">
+ <div class="card"><h2>فی من ریٹس کی ترتیب</h2>
+  <div class="form-grid">
+   <div><label for="labRate">لیبر ریٹ (روپے/من)</label><input type="number" id="labRate" step="1"></div>
+   <div><label for="tracRate">ٹریکٹر ریٹ (روپے/من)</label><input type="number" id="tracRate" step="1"></div>
+  </div>
+  <button class="btn" onclick="saveRates()">ریٹس محفوظ کریں</button>
+ </div>
+</section>
 
 <script>
-let farmers=JSON.parse(localStorage.getItem("farmers")||"[]");
-let records=JSON.parse(localStorage.getItem("records")||"[]");
-let rate=Number(localStorage.getItem("rate")||400);
-let selected="";
+const STORAGE_KEY='sugarcane_2026_2027_v3';
+const GOOGLE_DRIVE_CONFIG={clientId:'592940650789-3uer21mjp2js9r332m7b0u3d59bl3ojj.apps.googleusercontent.com',fileName:'ganna_hisab_2026_2027.json',scope:'https://www.googleapis.com/auth/drive.file'};
+let appData=JSON.parse(localStorage.getItem(STORAGE_KEY))||{
+ laborRatePerMaund:30,tractorRatePerMaund:50,
+ plots:["کوٹھی اوکاڑہ","کوٹھی چنار"],cprEntries:[],
+ laborers:[{name:"ننھا",paid:5000},{name:"صدی",paid:30000}],
+ tractors:[{name:"ہستہ",paid:12000},{name:"سخاوت",paid:15000}],payments:[]
+};
 
-document.getElementById("rate").value=rate;
-document.getElementById("date").value=new Date().toISOString().slice(0,10);
+function saveData(){localStorage.setItem(STORAGE_KEY,JSON.stringify(appData));}
+function switchTab(id,btn){document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active')}
 
-function save(){
-localStorage.setItem("farmers",JSON.stringify(farmers));
-localStorage.setItem("records",JSON.stringify(records));
-localStorage.setItem("rate",rate);
+function initRates(){
+ document.getElementById('labRate').value=appData.laborRatePerMaund;
+ document.getElementById('tracRate').value=appData.tractorRatePerMaund;
 }
 
-function saveRate(){
-let r=Number(document.getElementById("rate").value);
-if(r<=0)return alert("درست ریٹ لکھیں");
-rate=r;save();show();
-alert("ریٹ محفوظ ہوگیا");
+function saveRates(){
+ appData.laborRatePerMaund=Number(document.getElementById('labRate').value);
+ appData.tractorRatePerMaund=Number(document.getElementById('tracRate').value);
+ saveData();
+ alert('ریٹس کامیابی سے اپ ڈیٹ ہو گئے ہیں۔');
 }
 
-function addFarmer(){
-let n=document.getElementById("farmer").value.trim();
-if(!n)return alert("کسان کا نام لکھیں");
-if(farmers.includes(n))return alert("یہ نام پہلے موجود ہے");
-farmers.push(n);selected=n;
-document.getElementById("farmer").value="";
-save();show();
+function addWorker(){
+ const role=document.getElementById('newWorkerRole').value,name=document.getElementById('newWorkerName').value.trim();
+ if(!name){alert('براہ کرم نام درج کریں۔');return;}
+ const list=role==='labor'?appData.laborers:appData.tractors;
+ if(list.some(w=>w.name===name)){alert('یہ نام پہلے سے موجود ہے۔');return;}
+ list.push({name:name,paid:0});saveData();document.getElementById('newWorkerName').value='';loadWorkerNames();alert('ورکر کامیابی سے شامل ہو گیا۔');
 }
 
-function selectFarmer(){
-selected=document.getElementById("farmerList").value;
+function loadWorkerNames(){
+ const role=document.getElementById('editWorkerRole').value;
+ const list=role==='labor'?appData.laborers:appData.tractors;
+ const select=document.getElementById('editWorkerSelect');
+ select.innerHTML='';
+ list.forEach((worker,index)=>{
+  const option=document.createElement('option');
+  option.value=String(index);option.textContent=worker.name;select.appendChild(option);
+ });
 }
 
-function renameFarmer(){
-if(!selected)return alert("پہلے کسان منتخب کریں");
-let n=document.getElementById("farmer").value.trim();
-if(!n)return alert("نیا نام لکھیں");
-if(farmers.includes(n))return alert("یہ نام پہلے موجود ہے");
-farmers=farmers.map(x=>x===selected?n:x);
-records.forEach(x=>{if(x.name===selected)x.name=n});
-selected=n;
-document.getElementById("farmer").value="";
-save();show();
-alert("نام تبدیل ہوگیا");
+function renameWorker(){
+ const role=document.getElementById('editWorkerRole').value;
+ const list=role==='labor'?appData.laborers:appData.tractors;
+ const index=Number(document.getElementById('editWorkerSelect').value);
+ const newName=document.getElementById('editWorkerName').value.trim();
+ if(!list.length||!Number.isInteger(index)||!list[index]){alert('پہلے موجودہ نام منتخب کریں۔');return;}
+ if(!newName){alert('نیا نام درج کریں۔');return;}
+ if(list.some((worker,i)=>i!==index&&worker.name===newName)){alert('یہ نام پہلے سے موجود ہے۔');return;}
+ list[index].name=newName;
+ saveData();
+ document.getElementById('editWorkerName').value='';
+ loadWorkerNames();
+ alert('نام کامیابی سے تبدیل ہو گیا۔');
 }
 
-function addRecord(){
-if(!selected)return alert("پہلے کسان منتخب کریں");
-let w=Number(document.getElementById("weight").value);
-let d=document.getElementById("date").value;
-if(w<=0)return alert("درست وزن لکھیں");
-if(!d)return alert("تاریخ منتخب کریں");
-records.push({
-name:selected,date:d,weight:w,rate:rate,amount:w*rate
-});
-document.getElementById("weight").value="";
-save();show();
-alert("ریکارڈ محفوظ ہوگیا");
-}
-
-function delRecord(i){
-if(confirm("کیا یہ ریکارڈ حذف کرنا ہے؟")){
-records.splice(i,1);save();show();
-}
-}
-
-function show(){
-let list=document.getElementById("farmerList");
-list.innerHTML='<option value="">کسان منتخب کریں</option>';
-farmers.forEach(n=>{
-let o=document.createElement("option");
-o.value=n;o.textContent=n;
-if(n===selected)o.selected=true;
-list.appendChild(o);
-});
-
-let html="";
-let totalW=0,totalA=0;
-records.forEach((r,i)=>{
-totalW+=r.weight;totalA+=r.amount;
-html+=`<tr>
-<td>${escapeHTML(r.name)}</td>
-<td>${r.date}</td>
-<td>${r.weight}</td>
-<td>${r.rate}</td>
-<td>${r.amount.toLocaleString("en-PK")}</td>
-<td><button class="delete" onclick="delRecord(${i})">حذف</button></td>
-</tr>`;
-});
-document.getElementById("records").innerHTML=html;
-document.getElementById("summary").innerHTML=
-"کل وزن: "+totalW.toLocaleString("en-PK")+" من<br>کل رقم: "+totalA.toLocaleString("en-PK")+" روپے";
-}
-
-function escapeHTML(s){
-return String(s).replace(/[&<>"']/g,c=>({
-"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
-})[c]);
-}
-
-show();
+initRates();
+loadWorkerNames();
 </script>
 </body>
 </html>
-
