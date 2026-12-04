@@ -71,7 +71,7 @@ label{display:block;font-weight:bold;font-size:14px}
 <div><label>کل رقم (روپے)</label><input id="cprAmount" type="number" min="0" step="0.01" placeholder="رقم اگر معلوم ہو"></div>
 <div><label>ٹریکٹر</label><select id="cprTractor"></select></div><div><label>لیبر</label><select id="cprLabor"></select></div>
 <div><label>کیفیت / نوٹ</label><input id="cprNote" placeholder="اختیاری"></div></div>
-<button class="btn" onclick="addCPR()">CPR محفوظ کریں</button><p class="small">Excel سے منتقل کیے گئے CPR ریکارڈ پہلے ہی شامل ہیں۔ نیا CPR شامل کرنے سے پرانا ریکارڈ ختم نہیں ہوگا۔</p></div>
+<button class="btn" onclick="addCPR()">CPR محفوظ کریں</button><p class="small">یہاں ہر شخص اپنے اصل CPR ریکارڈ خود درج کر سکتا ہے۔</p></div>
 <div class="card"><h2>تمام CPR ریکارڈ</h2><div class="tablewrap"><table><thead><tr><th>پلاٹ</th><th>CPR</th><th>تاریخ</th><th>وزن</th><th>رقم</th><th>حذف</th></tr></thead><tbody id="cprRows"></tbody></table></div></div></section>
 <section id="accounts" class="section"><div class="card"><h2>لیبر اور ٹریکٹر کا حساب</h2><div class="grid"><div><label>شعبہ</label><select id="accountRole" onchange="renderAccounts()"><option value="labor">لیبر</option><option value="tractor">ٹریکٹر</option></select></div><div><label>نام</label><select id="accountName" onchange="renderAccounts()"></select></div></div><div id="accountSummary"></div></div></section>
 <section id="workers" class="section"><div class="card"><h2>نیا لیبر / ٹریکٹر شامل کریں</h2><div class="grid"><div><label>شعبہ</label><select id="newRole"><option value="labor">لیبر</option><option value="tractor">ٹریکٹر</option></select></div><div><label>نام</label><input id="newName" placeholder="نام درج کریں"></div></div><button class="btn" onclick="addWorker()">شامل کریں</button></div>
@@ -157,11 +157,12 @@ async function syncOnLogin(){
   if(error)throw error;
   if(row&&row.backup_data){
    if(!HAD_LOCAL_DATA){
-    skipCloudSave=true;data=row.backup_data;localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
-    cloudStatus('کلاؤڈ سے آپ کا ریکارڈ اس موبائل پر واپس آ گیا ہے۔');
+    skipCloudSave=true;data=removeExampleCPRs(row.backup_data);localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
+    await syncNow();
+    cloudStatus('کلاؤڈ سے آپ کا ریکارڈ واپس آ گیا ہے۔ پرانے فرضی CPR بھی ہٹا دیے گئے ہیں۔');
    }else{
     const useCloud=confirm('آپ کے اکاؤنٹ میں پہلے سے کلاؤڈ بیک اَپ موجود ہے۔ OK دبائیں تو کلاؤڈ والا ریکارڈ اس موبائل پر آئے گا۔ Cancel دبائیں تو اس موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگا۔');
-    if(useCloud){skipCloudSave=true;data=row.backup_data;localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();cloudStatus('کلاؤڈ بیک اَپ اس موبائل پر بحال ہو گیا۔')}
+    if(useCloud){skipCloudSave=true;data=removeExampleCPRs(row.backup_data);localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();await syncNow();cloudStatus('کلاؤڈ بیک اَپ بحال ہوگیا؛ پرانے فرضی CPR ہٹا دیے گئے۔')}
     else{await syncNow();}
    }
   }else{await syncNow();cloudStatus('آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔')}
@@ -211,10 +212,17 @@ async function initCloud(){
 }
 
 const KEY='sugarcane_2026_2027_v3';
-const seed={"laborRatePerMaund":30,"tractorRatePerMaund":50,"plots":["اوکاڑہ بیمہ","اوکاڑہ موڑ","اوکاڑہ وٹوچوک","اوکاڑہ کوٹ","اوکاڑہ دریا پار","اوکاڑہ کوٹھی","چنار موڈ","چنار بیمہ","چنار درپار","چنار کوٹ","چنار وٹو چوک","چنار کوٹھی"],"laborers":[{"name":"ننھا","paid":5000},{"name":"صدی","paid":30000},{"name":"صابر","paid":50000},{"name":"سہو","paid":0}],"tractors":[{"name":"ہستہ","paid":12000},{"name":"سخاوت","paid":30000},{"name":"کالی","paid":30000},{"name":"سہو","paid":0}],"cprEntries":[{"plot":"اوکاڑہ موڑ","cpr":"628","date":"2026-11-30","weight":17440,"amount":158486,"tractor":"سخاوت","labor":"صدی","note":""},{"plot":"اوکاڑہ موڑ","cpr":"850","date":"2026-12-01","weight":20085,"amount":182522.4375,"tractor":"کالی","labor":"صابر","note":""},{"plot":"اوکاڑہ کوٹھی","cpr":"398","date":"2026-11-29","weight":13775,"amount":128279.6875,"tractor":"ہستہ","labor":"ننھا","note":""}],"payments":[{"role":"labor","name":"ننھا","amount":5000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صدی","amount":30000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صابر","amount":50000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"tractor","name":"ہستہ","amount":12000,"date":"2026-11-28","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-11-29","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-11-30","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"}]};
+const seed={"laborRatePerMaund":30,"tractorRatePerMaund":50,"plots":["اوکاڑہ بیمہ","اوکاڑہ موڑ","اوکاڑہ وٹوچوک","اوکاڑہ کوٹ","اوکاڑہ دریا پار","اوکاڑہ کوٹھی","چنار موڈ","چنار بیمہ","چنار درپار","چنار کوٹ","چنار وٹو چوک","چنار کوٹھی"],"laborers":[{"name":"ننھا","paid":5000},{"name":"صدی","paid":30000},{"name":"صابر","paid":50000},{"name":"سہو","paid":0}],"tractors":[{"name":"ہستہ","paid":12000},{"name":"سخاوت","paid":30000},{"name":"کالی","paid":30000},{"name":"سہو","paid":0}],"cprEntries":[],"payments":[{"role":"labor","name":"ننھا","amount":5000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صدی","amount":30000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صابر","amount":50000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"tractor","name":"ہستہ","amount":12000,"date":"2026-11-28","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-11-29","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-11-30","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"}]};
+function removeExampleCPRs(d){
+ if(!d||!Array.isArray(d.cprEntries))return d;
+ const examples=[['اوکاڑہ موڑ','628'],['اوکاڑہ موڑ','850'],['اوکاڑہ کوٹھی','398']];
+ d.cprEntries=d.cprEntries.filter(x=>!examples.some(([p,n])=>x.plot===p&&String(x.cpr)===n));
+ return d;
+}
 let data;
 try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){data=null}
 if(!data||typeof data!=='object') data=seed;
+removeExampleCPRs(data);
 else{
  data.laborRatePerMaund=data.laborRatePerMaund??seed.laborRatePerMaund;
  data.tractorRatePerMaund=data.tractorRatePerMaund??seed.tractorRatePerMaund;
@@ -226,9 +234,10 @@ else{
  seed.plots.forEach(p=>{if(!data.plots.includes(p))data.plots.push(p)});
  seed.laborers.forEach(w=>{if(!data.laborers.some(x=>x.name===w.name))data.laborers.push(w)});
  seed.tractors.forEach(w=>{if(!data.tractors.some(x=>x.name===w.name))data.tractors.push(w)});
- seed.cprEntries.forEach(x=>{if(!data.cprEntries.some(y=>y.plot===x.plot&&String(y.cpr)===String(x.cpr)))data.cprEntries.push(x)});
+
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
+removeExampleCPRs(data);
 function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
@@ -278,7 +287,7 @@ function addCPR(){let plot=document.getElementById('cprPlot').value,no=document.
 function deleteCPR(i){if(confirm('کیا یہ CPR حذف کرنا چاہتے ہیں؟')){data.cprEntries.splice(i,1);save();renderAll()}}
 function addPayment(){let role=document.getElementById('payRole').value,name=document.getElementById('payName').value,amount=Number(document.getElementById('payAmount').value),date=document.getElementById('payDate').value;if(!name||amount<=0)return alert('نام اور درست رقم درج کریں');data.payments.push({role,name,amount,date,note:document.getElementById('payNote').value.trim()});document.getElementById('payAmount').value='';document.getElementById('payNote').value='';save();renderAll();alert('ادائیگی محفوظ ہوگئی')}
 function downloadBackup(){let b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-backup-2026-2027.json';a.click();URL.revokeObjectURL(a.href)}
-function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.cprEntries)||!Array.isArray(d.plots))throw Error();if(confirm('موجودہ ریکارڈ کی جگہ بیک اپ درآمد کریں؟ پہلے موجودہ بیک اپ ڈاؤن لوڈ کرلیں۔')){data=d;save();renderAll();alert('بیک اپ درآمد ہوگیا')}}catch(err){alert('یہ درست بیک اپ JSON فائل نہیں ہے')}};r.readAsText(f);e.target.value=''}
+function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.cprEntries)||!Array.isArray(d.plots))throw Error();if(confirm('موجودہ ریکارڈ کی جگہ بیک اپ درآمد کریں؟ پہلے موجودہ بیک اپ ڈاؤن لوڈ کرلیں۔')){data=removeExampleCPRs(d);save();renderAll();alert('بیک اپ درآمد ہوگیا')}}catch(err){alert('یہ درست بیک اپ JSON فائل نہیں ہے')}};r.readAsText(f);e.target.value=''}
 function downloadCSV(){let rows=[['Plot','CPR','Date','Weight kg','Amount','Tractor','Labor','Note'],...data.cprEntries.map(x=>[x.plot,x.cpr,x.date,x.weight,x.amount,x.tractor,x.labor,x.note])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-records.csv';a.click();URL.revokeObjectURL(a.href)}
 document.getElementById('cprDate').value=new Date().toISOString().slice(0,10);
 document.getElementById('payDate').value=new Date().toISOString().slice(0,10);
