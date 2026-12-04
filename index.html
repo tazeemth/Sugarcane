@@ -34,6 +34,7 @@ label{display:block;font-weight:bold;font-size:14px}
 <div class="actions">
 <button class="btn" type="button" onclick="authAction('signup')">نیا اکاؤنٹ بنائیں</button>
 <button class="blue" type="button" onclick="authAction('login')">لاگ اِن</button>
+<button class="gray" type="button" onclick="resendConfirmation()">تصدیقی ای میل دوبارہ بھیجیں</button>
 </div>
 </div>
 <div class="actions" id="authSignedIn" style="display:none">
@@ -104,6 +105,18 @@ async function authAction(mode){
   updateAuthUI();
   if(cloudUser)await syncOnLogin();
  }catch(e){cloudStatus('مسئلہ: '+(e.message||'لاگ اِن نہیں ہو سکا'));alert('لاگ اِن میں مسئلہ: '+(e.message||e))}
+}
+async function resendConfirmation(){
+ const email=document.getElementById('authEmail').value.trim();
+ if(!email){alert('پہلے ای میل والے خانے میں اپنی ای میل لکھیں۔');return}
+ if(!sbClient){alert('Supabase سے رابطہ نہیں ہو رہا۔ کچھ دیر بعد دوبارہ کوشش کریں۔');return}
+ cloudStatus('تصدیقی ای میل دوبارہ بھیجی جا رہی ہے…');
+ try{
+  const {error}=await sbClient.auth.resend({type:'signup',email,options:{emailRedirectTo:'https://tazeemth.github.io/Sugarcane/'}});
+  if(error)throw error;
+  cloudStatus('نئی تصدیقی ای میل بھیج دی گئی۔ اپنا Inbox اور Spam فولڈر چیک کریں۔');
+  alert('نئی تصدیقی ای میل بھیج دی گئی۔ پرانا لنک استعمال نہ کریں۔');
+ }catch(e){cloudStatus('ای میل نہیں بھیجی جا سکی: '+(e.message||e));alert('ای میل نہیں بھیجی جا سکی: '+(e.message||e))}
 }
 async function syncOnLogin(){
  if(!cloudUser||cloudBusy)return;
