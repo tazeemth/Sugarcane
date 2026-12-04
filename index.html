@@ -82,9 +82,9 @@ function showTab(id,btn){
  if(!target){alert('یہ صفحہ نہیں ملا: '+id);return}
  document.querySelectorAll('.section').forEach(x=>{x.classList.remove('active');x.style.display='none'});
  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
- target.classList.add('active');target.style.display='block';
- const activeBtn=btn||document.querySelector('.tab[onclick*="showTab(\\''+id+'\\'"]');
- if(activeBtn)activeBtn.classList.add('active');
+ target.classList.add('active');
+ target.style.display='block';
+ if(btn && btn.classList) btn.classList.add('active');
  try{renderAll()}catch(err){console.error('Render error:',err);alert('صفحہ کھل گیا، مگر ریکارڈ دکھانے میں مسئلہ آیا۔ صفحہ Refresh کریں۔')}
  window.scrollTo(0,0);
 }
