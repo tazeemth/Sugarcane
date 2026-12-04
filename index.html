@@ -66,8 +66,13 @@ else{
  data.plots=data.plots?.length?data.plots:seed.plots;
  data.laborers=data.laborers?.length?data.laborers:seed.laborers;
  data.tractors=data.tractors?.length?data.tractors:seed.tractors;
- if(!Array.isArray(data.cprEntries)||!data.cprEntries.length)data.cprEntries=seed.cprEntries;
- if(!Array.isArray(data.payments)||!data.payments.length)data.payments=seed.payments;
+ if(!Array.isArray(data.cprEntries))data.cprEntries=[];
+ if(!Array.isArray(data.payments))data.payments=[];
+ seed.plots.forEach(p=>{if(!data.plots.includes(p))data.plots.push(p)});
+ seed.laborers.forEach(w=>{if(!data.laborers.some(x=>x.name===w.name))data.laborers.push(w)});
+ seed.tractors.forEach(w=>{if(!data.tractors.some(x=>x.name===w.name))data.tractors.push(w)});
+ seed.cprEntries.forEach(x=>{if(!data.cprEntries.some(y=>y.plot===x.plot&&String(y.cpr)===String(x.cpr)))data.cprEntries.push(x)});
+ seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
 function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK')}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
