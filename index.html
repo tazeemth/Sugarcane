@@ -77,7 +77,18 @@ else{
 function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK')}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
-function showTab(id,btn){document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');btn.classList.add('active');renderAll()}
+function showTab(id,btn){
+ const target=document.getElementById(id);
+ if(!target){alert('یہ صفحہ نہیں ملا: '+id);return}
+ document.querySelectorAll('.section').forEach(x=>{x.classList.remove('active');x.style.display='none'});
+ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+ target.classList.add('active');target.style.display='block';
+ const activeBtn=btn||document.querySelector('.tab[onclick*="showTab(\\''+id+'\\'"]');
+ if(activeBtn)activeBtn.classList.add('active');
+ try{renderAll()}catch(err){console.error('Render error:',err);alert('صفحہ کھل گیا، مگر ریکارڈ دکھانے میں مسئلہ آیا۔ صفحہ Refresh کریں۔')}
+ window.scrollTo(0,0);
+}
+window.showTab=showTab;
 function opts(el,items,placeholder){el.innerHTML='';if(placeholder){let o=document.createElement('option');o.value='';o.textContent=placeholder;el.appendChild(o)}items.forEach(x=>{let o=document.createElement('option');o.value=x;o.textContent=x;el.appendChild(o)})}
 function fillWorkerSelects(){let role=document.getElementById('renameRole').value;opts(document.getElementById('renameOld'),list(role).map(x=>x.name),'نام منتخب کریں')}
 function fillPaymentNames(){opts(document.getElementById('payName'),list(document.getElementById('payRole').value).map(x=>x.name),'نام منتخب کریں')}
