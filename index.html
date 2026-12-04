@@ -35,6 +35,11 @@ label{display:block;font-weight:bold;font-size:14px}
 <button class="btn" type="button" onclick="authAction('signup')">نیا اکاؤنٹ بنائیں</button>
 <button class="blue" type="button" onclick="authAction('login')">لاگ اِن</button>
 <button class="gray" type="button" onclick="resendConfirmation()">تصدیقی ای میل دوبارہ بھیجیں</button>
+<button class="gray" type="button" onclick="forgotPassword()">پاس ورڈ بھول گئے؟</button>
+</div>
+<div id="passwordRecoveryFields" style="display:none">
+<label>نیا پاس ورڈ</label><input id="newAuthPassword" type="password" autocomplete="new-password" minlength="8" placeholder="کم از کم 8 حروف">
+<button class="btn" type="button" onclick="saveNewPassword()">نیا پاس ورڈ محفوظ کریں</button>
 </div>
 </div>
 <div class="actions" id="authSignedIn" style="display:none">
@@ -106,6 +111,32 @@ async function authAction(mode){
   if(cloudUser)await syncOnLogin();
  }catch(e){cloudStatus('مسئلہ: '+(e.message||'لاگ اِن نہیں ہو سکا'));alert('لاگ اِن میں مسئلہ: '+(e.message||e))}
 }
+async function forgotPassword(){
+ const email=document.getElementById('authEmail').value.trim();
+ if(!email){alert('پہلے ای میل والے خانے میں اپنا اکاؤنٹ والا ای میل لکھیں۔');return}
+ if(!sbClient){alert('Supabase سے رابطہ نہیں ہو رہا۔');return}
+ cloudStatus('پاس ورڈ ری سیٹ کی ای میل بھیجی جا رہی ہے…');
+ try{
+  const {error}=await sbClient.auth.resetPasswordForEmail(email,{redirectTo:'https://tazeemth.github.io/Sugarcane/'});
+  if(error)throw error;
+  cloudStatus('اگر یہ ای میل رجسٹرڈ ہے تو پاس ورڈ بدلنے کا لنک بھیج دیا گیا ہے۔ Inbox اور Spam چیک کریں۔');
+  alert('پاس ورڈ بدلنے کا لنک بھیج دیا گیا ہے۔ اپنی ای میل کھولیں۔');
+ }catch(e){cloudStatus('پاس ورڈ ری سیٹ ای میل نہیں بھیجی جا سکی: '+(e.message||e));alert('مسئلہ: '+(e.message||e))}
+}
+async function saveNewPassword(){
+ const password=document.getElementById('newAuthPassword').value;
+ if(password.length<8){alert('کم از کم 8 حروف کا نیا پاس ورڈ درج کریں۔');return}
+ try{
+  const {error}=await sbClient.auth.updateUser({password});
+  if(error)throw error;
+  document.getElementById('newAuthPassword').value='';
+  document.getElementById('passwordRecoveryFields').style.display='none';
+  cloudUser=(await sbClient.auth.getUser()).data.user||cloudUser;
+  updateAuthUI();
+  cloudStatus('آپ کا نیا پاس ورڈ کامیابی سے محفوظ ہو گیا۔');
+  alert('نیا پاس ورڈ محفوظ ہو گیا۔ اب اسی پاس ورڈ سے لاگ اِن کریں۔');
+ }catch(e){alert('پاس ورڈ تبدیل نہیں ہو سکا: '+(e.message||e))}
+}
 async function resendConfirmation(){
  const email=document.getElementById('authEmail').value.trim();
  if(!email){alert('پہلے ای میل والے خانے میں اپنی ای میل لکھیں۔');return}
@@ -165,8 +196,16 @@ async function initCloud(){
   cloudUser=sessionData.session?.user||null;updateAuthUI();
   if(cloudUser)await syncOnLogin();
   sbClient.auth.onAuthStateChange((event,session)=>{
-   cloudUser=session?.user||null;updateAuthUI();
-   if(cloudUser&&event!=='INITIAL_SESSION')setTimeout(()=>syncOnLogin(),0);
+   cloudUser=session?.user||null;
+   if(event==='PASSWORD_RECOVERY'){
+    document.getElementById('authFields').style.display='block';
+    document.getElementById('authSignedIn').style.display='none';
+    document.getElementById('passwordRecoveryFields').style.display='block';
+    cloudStatus('نیا پاس ورڈ درج کریں۔');
+   }else{
+    updateAuthUI();
+    if(cloudUser&&event!=='INITIAL_SESSION')setTimeout(()=>syncOnLogin(),0);
+   }
   });
  }catch(e){cloudStatus('Supabase سے رابطہ نہیں ہو سکا: '+(e.message||e))}
 }
