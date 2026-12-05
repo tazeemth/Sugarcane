@@ -43,7 +43,7 @@ label{display:block;font-weight:bold;font-size:14px}
 </div>
 </div>
 <div class="actions" id="authSignedIn" style="display:none">
-<button class="blue" type="button" onclick="syncNow()">ابھی بیک اَپ کریں</button>
+<button class="blue" type="button" onclick="syncNow(true)">ابھی بیک اَپ کریں</button>
 <button class="gray" type="button" onclick="signOutCloud()">لاگ آؤٹ</button>
 </div>
 <p class="small">اہم: پاس ورڈ کسی کے ساتھ شیئر نہ کریں۔ اپنی ای میل تک رسائی بھی محفوظ رکھیں۔</p>
@@ -191,23 +191,47 @@ async function syncOnLogin(){
  }catch(e){skipCloudSave=false;cloudStatus('بیک اَپ میں مسئلہ: '+(e.message||e));console.error(e)}
  finally{cloudBusy=false}
 }
-async function syncNow(){
- if(!cloudUser){alert('پہلے لاگ اِن کریں۔');return}
+const PENDING_SYNC_KEY='sugarcane_2026_2027_pending_cloud_sync';
+async function syncNow(showError=false){
+ if(!cloudUser){if(showError)alert('پہلے لاگ اِن کریں۔');return false}
  try{
-  cloudStatus('ریکارڈ محفوظ ہو رہا ہے…');
+  cloudStatus('ریکارڈ کلاؤڈ میں محفوظ ہو رہا ہے…');
   const syncStamp=Date.now();
   const {error}=await sbClient.from('sugarcane_backup').upsert({user_id:cloudUser.id,backup_data:data,updated_at:new Date(syncStamp).toISOString()},{onConflict:'user_id'});
   if(error)throw error;
   localStorage.setItem(LOCAL_UPDATED_KEY,String(syncStamp));
+  localStorage.removeItem(PENDING_SYNC_KEY);
+  clearTimeout(cloudSyncTimer);
   cloudStatus('☁️ بیک اَپ کامیاب — '+new Date().toLocaleString());
+  const status=document.getElementById('saveStatus');
+  if(status)status.textContent='موبائل اور کلاؤڈ دونوں میں ریکارڈ محفوظ ہے۔';
   return true;
- }catch(e){cloudStatus('بیک اَپ ناکام: '+(e.message||e));alert('بیک اَپ میں مسئلہ: '+(e.message||e));return false}
+ }catch(e){
+  localStorage.setItem(PENDING_SYNC_KEY,'1');
+  cloudStatus('کلاؤڈ کنکشن دستیاب نہیں؛ ریکارڈ موبائل میں محفوظ ہے، دوبارہ کوشش ہوگی۔');
+  const status=document.getElementById('saveStatus');
+  if(status)status.textContent='ریکارڈ موبائل میں محفوظ ہے؛ کلاؤڈ بیک اَپ انٹرنیٹ ملنے پر خود دوبارہ ہوگا۔';
+  if(showError)alert('کلاؤڈ بیک اَپ ابھی نہیں ہو سکا۔ آپ کا ریکارڈ موبائل میں محفوظ ہے؛ انٹرنیٹ بہتر ہونے پر دوبارہ کوشش ہوگی۔');
+  scheduleCloudRetry();
+  return false;
+ }
+}
+function scheduleCloudRetry(){
+ if(!cloudUser||!localStorage.getItem(PENDING_SYNC_KEY)||!navigator.onLine)return;
+ clearTimeout(cloudSyncTimer);
+ cloudSyncTimer=setTimeout(()=>syncNow(false),30000);
 }
 function scheduleCloudSync(){
- if(!cloudUser||skipCloudSave)return;
+ if(skipCloudSave)return;
+ localStorage.setItem(PENDING_SYNC_KEY,'1');
+ const status=document.getElementById('saveStatus');
+ if(status)status.textContent='ریکارڈ موبائل میں محفوظ ہے؛ کلاؤڈ بیک اَپ بھیجا جا رہا ہے…';
+ if(!cloudUser||!navigator.onLine)return;
  clearTimeout(cloudSyncTimer);
- cloudSyncTimer=setTimeout(()=>syncNow(),1200);
+ cloudSyncTimer=setTimeout(()=>syncNow(false),1200);
 }
+window.addEventListener('online',()=>{if(cloudUser&&localStorage.getItem(PENDING_SYNC_KEY))scheduleCloudSync()});
+window.addEventListener('offline',()=>{if(localStorage.getItem(PENDING_SYNC_KEY))cloudStatus('انٹرنیٹ بند ہے؛ ریکارڈ موبائل میں محفوظ ہے، کنکشن آتے ہی بیک اَپ ہوگا۔')});
 async function signOutCloud(){
  if(!confirm('کیا آپ لاگ آؤٹ کرنا چاہتے ہیں؟'))return;
  const {error}=await sbClient.auth.signOut();
@@ -221,6 +245,7 @@ async function initCloud(){
   const {data:sessionData,error}=await sbClient.auth.getSession();if(error)throw error;
   cloudUser=sessionData.session?.user||null;updateAuthUI();
   if(cloudUser)await syncOnLogin();
+  if(cloudUser&&localStorage.getItem(PENDING_SYNC_KEY))scheduleCloudSync();
   sbClient.auth.onAuthStateChange((event,session)=>{
    cloudUser=session?.user||null;
    if(event==='PASSWORD_RECOVERY'){
@@ -264,7 +289,7 @@ else{
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
 data=freezeMissingRates(removeExampleCPRs(data));
-function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));document.getElementById('saveStatus').textContent='آخری بار موبائل میں محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
 function showTab(id,btn){
