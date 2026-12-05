@@ -154,9 +154,16 @@ async function syncOnLogin(){
  if(!cloudUser||cloudBusy)return;
  cloudBusy=true;cloudStatus('کلاؤڈ بیک اَپ چیک ہو رہا ہے…');
  try{
-  const {data:row,error}=await sbClient.from('sugarcane_backup').select('backup_data').eq('user_id',cloudUser.id).maybeSingle();
+  const {data:row,error}=await sbClient.from('sugarcane_backup').select('backup_data,updated_at').eq('user_id',cloudUser.id).maybeSingle();
   if(error)throw error;
   if(row&&row.backup_data){
+   const localStamp=Number(localStorage.getItem(LOCAL_UPDATED_KEY)||0);
+   const cloudStamp=Date.parse(row.updated_at||'')||0;
+   if(localStamp>cloudStamp){
+    const ok=await syncNow();
+    if(ok)localStorage.setItem(syncChoiceKey(),'local');
+    cloudStatus(ok?'موبائل کا نیا ریکارڈ کلاؤڈ میں محفوظ ہوگیا۔':'موبائل کا نیا ریکارڈ کلاؤڈ میں محفوظ نہیں ہو سکا؛ موبائل میں موجود ہے۔');
+   }else{
    const choice=localStorage.getItem(syncChoiceKey());
    if(choice==='cloud'||(!choice&&!HAD_LOCAL_DATA)){
     skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
@@ -176,6 +183,7 @@ async function syncOnLogin(){
      const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
     }
    }
+   }
   }else{
    const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
    cloudStatus(ok?'آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔':'پہلا کلاؤڈ بیک اَپ محفوظ نہیں ہو سکا۔');
@@ -187,8 +195,10 @@ async function syncNow(){
  if(!cloudUser){alert('پہلے لاگ اِن کریں۔');return}
  try{
   cloudStatus('ریکارڈ محفوظ ہو رہا ہے…');
-  const {error}=await sbClient.from('sugarcane_backup').upsert({user_id:cloudUser.id,backup_data:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  const syncStamp=Date.now();
+  const {error}=await sbClient.from('sugarcane_backup').upsert({user_id:cloudUser.id,backup_data:data,updated_at:new Date(syncStamp).toISOString()},{onConflict:'user_id'});
   if(error)throw error;
+  localStorage.setItem(LOCAL_UPDATED_KEY,String(syncStamp));
   cloudStatus('☁️ بیک اَپ کامیاب — '+new Date().toLocaleString());
   return true;
  }catch(e){cloudStatus('بیک اَپ ناکام: '+(e.message||e));alert('بیک اَپ میں مسئلہ: '+(e.message||e));return false}
@@ -227,6 +237,7 @@ async function initCloud(){
 }
 
 const KEY='sugarcane_2026_2027_v3';
+const LOCAL_UPDATED_KEY='sugarcane_2026_2027_local_updated';
 const seed={"laborRatePerMaund":30,"tractorRatePerMaund":50,"plots":["اوکاڑہ بیمہ","اوکاڑہ موڑ","اوکاڑہ وٹوچوک","اوکاڑہ کوٹ","اوکاڑہ دریا پار","اوکاڑہ کوٹھی","چنار موڈ","چنار بیمہ","چنار درپار","چنار کوٹ","چنار وٹو چوک","چنار کوٹھی"],"laborers":[{"name":"ننھا","paid":5000},{"name":"صدی","paid":30000},{"name":"صابر","paid":50000},{"name":"سہو","paid":0}],"tractors":[{"name":"ہستہ","paid":12000},{"name":"سخاوت","paid":30000},{"name":"کالی","paid":30000},{"name":"سہو","paid":0}],"cprEntries":[],"payments":[{"role":"labor","name":"ننھا","amount":5000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صدی","amount":30000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صابر","amount":50000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"tractor","name":"ہستہ","amount":12000,"date":"2026-11-28","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-11-29","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-11-30","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"}]};
 function removeExampleCPRs(d){
  if(!d||!Array.isArray(d.cprEntries))return d;
@@ -253,7 +264,7 @@ else{
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
 data=freezeMissingRates(removeExampleCPRs(data));
-function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
 function showTab(id,btn){
@@ -325,5 +336,5 @@ function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileRead
 function downloadCSV(){let rows=[['Plot','CPR','Date','Weight kg','Amount','Tractor','Labor','Note'],...data.cprEntries.map(x=>[x.plot,x.cpr,x.date,x.weight,x.amount,x.tractor,x.labor,x.note])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-records.csv';a.click();URL.revokeObjectURL(a.href)}
 document.getElementById('cprDate').value=new Date().toISOString().slice(0,10);
 document.getElementById('payDate').value=new Date().toISOString().slice(0,10);
-save();renderAll();initCloud();
+renderAll();initCloud();
 </script></body></html>
