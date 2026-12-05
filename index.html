@@ -157,12 +157,12 @@ async function syncOnLogin(){
   if(error)throw error;
   if(row&&row.backup_data){
    if(!HAD_LOCAL_DATA){
-    skipCloudSave=true;data=removeExampleCPRs(row.backup_data);localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
+    skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
     await syncNow();
     cloudStatus('کلاؤڈ سے آپ کا ریکارڈ واپس آ گیا ہے۔ پرانے فرضی CPR بھی ہٹا دیے گئے ہیں۔');
    }else{
     const useCloud=confirm('آپ کے اکاؤنٹ میں پہلے سے کلاؤڈ بیک اَپ موجود ہے۔ OK دبائیں تو کلاؤڈ والا ریکارڈ اس موبائل پر آئے گا۔ Cancel دبائیں تو اس موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگا۔');
-    if(useCloud){skipCloudSave=true;data=removeExampleCPRs(row.backup_data);localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();await syncNow();cloudStatus('کلاؤڈ بیک اَپ بحال ہوگیا؛ پرانے فرضی CPR ہٹا دیے گئے۔')}
+    if(useCloud){skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();await syncNow();cloudStatus('کلاؤڈ بیک اَپ بحال ہوگیا؛ پرانے فرضی CPR ہٹا دیے گئے۔')}
     else{await syncNow();}
    }
   }else{await syncNow();cloudStatus('آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔')}
@@ -219,6 +219,7 @@ function removeExampleCPRs(d){
  d.cprEntries=d.cprEntries.filter(x=>!examples.some(([p,n])=>x.plot===p&&String(x.cpr)===n));
  return d;
 }
+function freezeMissingRates(d){if(!d||!Array.isArray(d.cprEntries))return d;d.cprEntries.forEach(c=>{if(c.laborRate===undefined)c.laborRate=Number(d.laborRatePerMaund);if(c.tractorRate===undefined)c.tractorRate=Number(d.tractorRatePerMaund)});return d;}
 let data;
 try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){data=null}
 if(!data||typeof data!=='object') data=seed;
@@ -236,9 +237,7 @@ else{
 
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
-removeExampleCPRs(data);
-// پرانی CPRs کے لیے موجودہ محفوظ ریٹ ایک بار درج کریں تاکہ آئندہ تبدیلی ان پر اثر نہ ڈالے۔
-data.cprEntries.forEach(c=>{if(c.laborRate===undefined)c.laborRate=Number(data.laborRatePerMaund);if(c.tractorRate===undefined)c.tractorRate=Number(data.tractorRatePerMaund)});
+data=freezeMissingRates(removeExampleCPRs(data));
 function save(){localStorage.setItem(KEY,JSON.stringify(data));document.getElementById('saveStatus').textContent='آخری بار محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
@@ -304,7 +303,7 @@ function deletePayment(i){
  }
 }
 function downloadBackup(){let b=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-backup-2026-2027.json';a.click();URL.revokeObjectURL(a.href)}
-function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.cprEntries)||!Array.isArray(d.plots))throw Error();if(confirm('موجودہ ریکارڈ کی جگہ بیک اپ درآمد کریں؟ پہلے موجودہ بیک اپ ڈاؤن لوڈ کرلیں۔')){data=removeExampleCPRs(d);save();renderAll();alert('بیک اپ درآمد ہوگیا')}}catch(err){alert('یہ درست بیک اپ JSON فائل نہیں ہے')}};r.readAsText(f);e.target.value=''}
+function importBackup(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.cprEntries)||!Array.isArray(d.plots))throw Error();if(confirm('موجودہ ریکارڈ کی جگہ بیک اپ درآمد کریں؟ پہلے موجودہ بیک اپ ڈاؤن لوڈ کرلیں۔')){data=freezeMissingRates(removeExampleCPRs(d));save();renderAll();alert('بیک اپ درآمد ہوگیا')}}catch(err){alert('یہ درست بیک اپ JSON فائل نہیں ہے')}};r.readAsText(f);e.target.value=''}
 function downloadCSV(){let rows=[['Plot','CPR','Date','Weight kg','Amount','Tractor','Labor','Note'],...data.cprEntries.map(x=>[x.plot,x.cpr,x.date,x.weight,x.amount,x.tractor,x.labor,x.note])];let csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let b=new Blob([csv],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sugarcane-records.csv';a.click();URL.revokeObjectURL(a.href)}
 document.getElementById('cprDate').value=new Date().toISOString().slice(0,10);
 document.getElementById('payDate').value=new Date().toISOString().slice(0,10);
