@@ -149,6 +149,7 @@ async function resendConfirmation(){
   alert('نئی تصدیقی ای میل بھیج دی گئی۔ پرانا لنک استعمال نہ کریں۔');
  }catch(e){cloudStatus('ای میل نہیں بھیجی جا سکی: '+(e.message||e));alert('ای میل نہیں بھیجی جا سکی: '+(e.message||e))}
 }
+function syncChoiceKey(){return 'sugarcane_sync_choice_'+(cloudUser?.id||'');}
 async function syncOnLogin(){
  if(!cloudUser||cloudBusy)return;
  cloudBusy=true;cloudStatus('کلاؤڈ بیک اَپ چیک ہو رہا ہے…');
@@ -156,16 +157,29 @@ async function syncOnLogin(){
   const {data:row,error}=await sbClient.from('sugarcane_backup').select('backup_data').eq('user_id',cloudUser.id).maybeSingle();
   if(error)throw error;
   if(row&&row.backup_data){
-   if(!HAD_LOCAL_DATA){
+   const choice=localStorage.getItem(syncChoiceKey());
+   if(choice==='cloud'||(!choice&&!HAD_LOCAL_DATA)){
     skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
-    await syncNow();
-    cloudStatus('کلاؤڈ سے آپ کا ریکارڈ واپس آ گیا ہے۔ پرانے فرضی CPR بھی ہٹا دیے گئے ہیں۔');
+    const ok=await syncNow();
+    if(ok)localStorage.setItem(syncChoiceKey(),'cloud');
+    cloudStatus(ok?'کلاؤڈ سے آپ کا ریکارڈ واپس آ گیا ہے۔':'کلاؤڈ ریکارڈ بحال ہوا، مگر بیک اَپ کی تصدیق نہ ہو سکی۔');
+   }else if(choice==='local'){
+    const ok=await syncNow();
+    cloudStatus(ok?'آپ کا موبائل ریکارڈ کلاؤڈ میں محفوظ ہے۔':'موبائل ریکارڈ کا بیک اَپ نہیں ہو سکا۔');
    }else{
     const useCloud=confirm('آپ کے اکاؤنٹ میں پہلے سے کلاؤڈ بیک اَپ موجود ہے۔ OK دبائیں تو کلاؤڈ والا ریکارڈ اس موبائل پر آئے گا۔ Cancel دبائیں تو اس موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگا۔');
-    if(useCloud){skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();await syncNow();cloudStatus('کلاؤڈ بیک اَپ بحال ہوگیا؛ پرانے فرضی CPR ہٹا دیے گئے۔')}
-    else{await syncNow();}
+    if(useCloud){
+     skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
+     const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'cloud');
+     cloudStatus(ok?'کلاؤڈ بیک اَپ بحال ہوگیا۔':'کلاؤڈ بیک اَپ بحال ہوا، مگر تصدیق نہ ہو سکی۔');
+    }else{
+     const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
+    }
    }
-  }else{await syncNow();cloudStatus('آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔')}
+  }else{
+   const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
+   cloudStatus(ok?'آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔':'پہلا کلاؤڈ بیک اَپ محفوظ نہیں ہو سکا۔');
+  }
  }catch(e){skipCloudSave=false;cloudStatus('بیک اَپ میں مسئلہ: '+(e.message||e));console.error(e)}
  finally{cloudBusy=false}
 }
@@ -176,7 +190,8 @@ async function syncNow(){
   const {error}=await sbClient.from('sugarcane_backup').upsert({user_id:cloudUser.id,backup_data:data,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   if(error)throw error;
   cloudStatus('☁️ بیک اَپ کامیاب — '+new Date().toLocaleString());
- }catch(e){cloudStatus('بیک اَپ ناکام: '+(e.message||e));alert('بیک اَپ میں مسئلہ: '+(e.message||e))}
+  return true;
+ }catch(e){cloudStatus('بیک اَپ ناکام: '+(e.message||e));alert('بیک اَپ میں مسئلہ: '+(e.message||e));return false}
 }
 function scheduleCloudSync(){
  if(!cloudUser||skipCloudSave)return;
