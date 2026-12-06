@@ -183,6 +183,7 @@ async function syncOnLogin(){
    if(hasLocal){
     data=mergeBackupData(data,row.backup_data);
     localStorage.setItem(KEY,JSON.stringify(data));
+    localStorage.setItem(LOCAL_SAFETY_KEY,JSON.stringify(data));
      localStorage.setItem(LOCAL_SAFETY_KEY,JSON.stringify(data));
     localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));
     renderAll();
