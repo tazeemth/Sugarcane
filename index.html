@@ -368,21 +368,20 @@ function renderAll(){
 function printSection(id){
  const section=document.getElementById(id);
  if(!section){alert('پرنٹ والا حصہ نہیں ملا۔');return}
- if(typeof window.print!=='function'){alert('اس براؤزر میں پرنٹ کی سہولت دستیاب نہیں۔ Chrome میں ایپ کھولیں۔');return}
- document.querySelectorAll(".section").forEach(x=>x.classList.remove("print-target"));
- section.classList.add("print-target");
- document.body.classList.add("printing");
- let cleaned=false;
- const clean=()=>{
-  if(cleaned)return;cleaned=true;
-  document.body.classList.remove("printing");
-  section.classList.remove("print-target");
-  window.removeEventListener("afterprint",clean);
-  window.removeEventListener("focus",clean);
- };
- window.addEventListener("afterprint",clean);
- window.addEventListener("focus",clean);
- try{window.print()}catch(err){clean();alert('پرنٹ شروع نہیں ہو سکا۔ Chrome میں دوبارہ کوشش کریں۔')}
+ const clone=section.cloneNode(true);
+ clone.querySelectorAll('.print-control').forEach(x=>x.remove());
+ clone.querySelectorAll('button').forEach(x=>x.remove());
+ const title=({dashboard:'خلاصہ اور گراف',plots:'پلاٹس اور وزن',cpr:'CPR ریکارڈ',accounts:'لیبر اور ٹریکٹر کھاتہ',workers:'ورکرز مینیجمنٹ',rates:'ریٹس',history:'ادائیگیوں کی تاریخ'})[id]||'گنا فصل حساب کتاب';
+ const popup=window.open('','_blank');
+ if(popup){
+  popup.document.open();
+  popup.document.write('<!doctype html><html lang="ur" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+title+'</title><style>body{font-family:Tahoma,sans-serif;padding:16px;color:#17221b;line-height:1.8}h1{font-size:22px}h2{font-size:18px;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #999;padding:6px;text-align:center}th{background:#e7f5eb}.card{border:1px solid #ccc;border-radius:8px;padding:12px;margin:10px 0;break-inside:avoid}.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.kpi{border:1px solid #aaa;padding:8px}.weight-chart{display:block}.chart-row{display:flex;gap:8px;margin:6px 0}.chart-track{height:14px;background:#ddd;flex:1}.chart-bar{height:14px;background:#176534}button{display:none}@media print{body{padding:0}}</style></head><body><h1>🌱 گنا فصل حساب کتاب (2026–2027)</h1><h2>'+title+'</h2>'+clone.innerHTML+'</body></html>');
+  popup.document.close();
+  popup.onload=()=>{popup.focus();setTimeout(()=>popup.print(),500)};
+  setTimeout(()=>{try{popup.focus();popup.print()}catch(e){}},1200);
+ }else{
+  alert('پرنٹ کے لیے نئی ونڈو نہیں کھل سکی۔ Chrome کی Settings میں Pop-ups کی اجازت دیں۔');
+ }
 }
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function addPlot(){let n=document.getElementById('plotName').value.trim();if(!n)return alert('پلاٹ کا نام لکھیں');if(data.plots.includes(n))return alert('یہ پلاٹ پہلے موجود ہے');data.plots.push(n);document.getElementById('plotName').value='';save();renderAll();alert('پلاٹ شامل ہوگیا')}
