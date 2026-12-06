@@ -371,22 +371,35 @@ function addPlot(){let n=document.getElementById('plotName').value.trim();if(!n)
 function addWorker(){let role=document.getElementById('newRole').value,n=document.getElementById('newName').value.trim();if(!n)return alert('نام درج کریں');if(list(role).some(x=>x.name===n))return alert('یہ نام پہلے موجود ہے');list(role).push({name:n,paid:0});document.getElementById('newName').value='';save();renderAll();alert('نام شامل ہوگیا')}
 function renameWorker(){let role=document.getElementById('renameRole').value,old=document.getElementById('renameOld').value,n=document.getElementById('renameNew').value.trim();if(!old||!n)return alert('پرانا اور نیا نام منتخب / درج کریں');if(list(role).some(x=>x.name===n))return alert('یہ نام پہلے سے موجود ہے');let person=list(role).find(x=>x.name===old);person.name=n;data.cprEntries.forEach(c=>{if(role==='labor'&&c.labor===old)c.labor=n;if(role==='tractor'&&c.tractor===old)c.tractor=n});data.payments.forEach(p=>{if(p.role===role&&p.name===old)p.name=n});document.getElementById('renameNew').value='';save();renderAll();alert('نام تبدیل ہوگیا')}
 function saveRates(){let l=Number(document.getElementById('laborRate').value),t=Number(document.getElementById('tractorRate').value);if(l<0||t<0||!Number.isFinite(l)||!Number.isFinite(t))return alert('درست ریٹ درج کریں');data.laborRatePerMaund=l;data.tractorRatePerMaund=t;save();renderAll();alert('ریٹس محفوظ ہوگئے')}
-async function readCPRImage(event){
- const file=event.target.files&&event.target.files[0];if(!file)return;
- const status=document.getElementById('ocrStatus');
- const btn=document.querySelector('button[onclick*="cprImage"]');
- if(status)status.textContent='تصویر پڑھی جا رہی ہے، براہِ کرم انتظار کریں…';
- if(btn)btn.disabled=true;
- try{
+let cprOCRWorkerPromise=null;
+async function getCPROCRWorker(status){
+ if(cprOCRWorkerPromise)return cprOCRWorkerPromise;
+ cprOCRWorkerPromise=(async()=>{
   if(!window.Tesseract){
    await new Promise((resolve,reject)=>{
     const s=document.createElement('script');
     s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
-    s.onload=resolve;s.onerror=()=>reject(new Error('OCR لائبریری لوڈ نہیں ہو سکی۔ انٹرنیٹ چیک کریں۔'));
+    s.onload=resolve;s.onerror=()=>reject(new Error('OCR لائبریری ڈاؤن لوڈ نہیں ہو سکی۔ انٹرنیٹ چیک کریں۔'));
     document.head.appendChild(s);
    });
   }
-  const result=await Tesseract.recognize(file,'eng');
+  const worker=await Tesseract.createWorker('eng',1,{logger:m=>{
+   if(status&&m.status==='recognizing text')status.textContent='تصویر پڑھی جا رہی ہے: '+Math.round((m.progress||0)*100)+'%';
+  }});
+  await worker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
+  return worker;
+ })().catch(err=>{cprOCRWorkerPromise=null;throw err});
+ return cprOCRWorkerPromise;
+}
+async function readCPRImage(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const status=document.getElementById('ocrStatus');
+ const btn=document.querySelector('button[onclick*="cprImage"]');
+ if(status)status.textContent=cprOCRWorkerPromise?'تصویر پڑھی جا رہی ہے…':'پہلی بار OCR تیار ہو رہا ہے؛ اگلی تصاویر تیزی سے پڑھی جائیں گی…';
+ if(btn)btn.disabled=true;
+ try{
+  const worker=await getCPROCRWorker(status);
+  const result=await worker.recognize(file);
   const raw=String(result.data.text||'').replace(/\r/g,' ');
   const flat=raw.replace(/\s+/g,' ').toUpperCase();
   const dateMatch=flat.match(/DATE\s*[:.]?\s*(\d{1,2}[-\/]\d{1,2}[-\/]\d{4})/i);
@@ -405,7 +418,7 @@ async function readCPRImage(event){
    if(status)status.textContent='پڑھ لیا گیا: '+found.join('، ')+'. فارم چیک کریں، پھر CPR محفوظ کریں۔';
    alert('تصویر سے '+found.join('، ')+' پڑھ لیا گیا۔ محفوظ کرنے سے پہلے تصدیق کر لیں۔');
   }else{
-   if(status)status.textContent='تصویر سے مطلوبہ معلومات واضح نہیں پڑھ سکیں۔ روشنی میں سیدھی تصویر لے کر دوبارہ کوشش کریں۔';
+   if(status)status.textContent='معلومات واضح نہیں پڑھ سکیں۔ تصویر سیدھی اور روشن رکھ کر دوبارہ کوشش کریں۔';
    alert('معلومات نہیں پڑھ سکیں۔ براہِ کرم خود فارم میں درج کریں۔');
   }
  }catch(err){
