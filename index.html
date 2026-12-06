@@ -65,7 +65,10 @@ label{display:block;font-weight:bold;font-size:14px}
 </nav>
 <section id="dashboard" class="section active"><div class="actions print-control"><button class="blue" onclick="printSection('dashboard')">🖨️ پرنٹ کریں</button></div><div class="kpis" id="kpis"></div><div class="card"><h2>پلاٹ کے حساب سے وزن کا گراف</h2><div id="weightChart" class="weight-chart"></div></div><div class="card"><h2>حالیہ CPR ریکارڈ</h2><label for="dashboardSearch">ریکارڈ تلاش کریں (پلاٹ، CPR نمبر، تاریخ، ٹریکٹر یا لیبر)</label><input id="dashboardSearch" type="search" placeholder="نام یا CPR نمبر لکھیں..." oninput="renderDashboardRows()"><div class="tablewrap"><table><thead><tr><th>پلاٹ</th><th>CPR</th><th>تاریخ</th><th>وزن کلو</th><th>رقم</th><th>ٹریکٹر</th><th>لیبر</th><th>بھیجیں</th></tr></thead><tbody id="recentRows"></tbody></table></div></div></section>
 <section id="plots" class="section"><div class="actions print-control"><button class="blue" onclick="printSection('plots')">🖨️ پرنٹ کریں</button></div><div class="card"><h2>پلاٹ کے حساب سے وزن</h2><div class="tablewrap"><table><thead><tr><th>پلاٹ</th><th>CPR تعداد</th><th>کل وزن کلو</th><th>کل رقم</th></tr></thead><tbody id="plotRows"></tbody></table></div></div><div class="card"><h2>نیا پلاٹ شامل کریں</h2><label>پلاٹ کا نام</label><input id="plotName" placeholder="نیا پلاٹ"><button class="btn" onclick="addPlot()">پلاٹ شامل کریں</button></div></section>
-<section id="cpr" class="section"><div class="actions print-control"><button class="blue" onclick="printSection('cpr')">🖨️ پرنٹ کریں</button></div><div class="card"><h2>نیا CPR درج کریں</h2><div class="grid">
+<section id="cpr" class="section"><div class="actions print-control"><button class="blue" onclick="printSection('cpr')">🖨️ پرنٹ کریں</button></div><div class="card"><h2>نیا CPR درج کریں</h2>
+<div class="actions"><button class="blue" type="button" onclick="document.getElementById('cprImage').click()">📷 تصویر سے CPR پڑھیں</button><input id="cprImage" type="file" accept="image/*" hidden onchange="readCPRImage(event)"></div>
+<p class="small" id="ocrStatus">CPR کی تصویر منتخب کریں؛ پڑھی گئی معلومات فارم میں آئیں گی۔ محفوظ کرنے سے پہلے خود تصدیق کریں۔</p>
+<div class="grid">
 <div><label>پلاٹ</label><select id="cprPlot"></select></div><div><label>CPR نمبر</label><input id="cprNo" placeholder="CPR نمبر"></div>
 <div><label>تاریخ</label><input id="cprDate" type="date"></div><div><label>وزن (کلو)</label><input id="cprWeight" type="number" min="0" step="0.01" placeholder="وزن کلو"></div>
 <div><label>کل رقم (روپے)</label><input id="cprAmount" type="number" min="0" step="0.01" placeholder="رقم اگر معلوم ہو"></div>
@@ -368,6 +371,51 @@ function addPlot(){let n=document.getElementById('plotName').value.trim();if(!n)
 function addWorker(){let role=document.getElementById('newRole').value,n=document.getElementById('newName').value.trim();if(!n)return alert('نام درج کریں');if(list(role).some(x=>x.name===n))return alert('یہ نام پہلے موجود ہے');list(role).push({name:n,paid:0});document.getElementById('newName').value='';save();renderAll();alert('نام شامل ہوگیا')}
 function renameWorker(){let role=document.getElementById('renameRole').value,old=document.getElementById('renameOld').value,n=document.getElementById('renameNew').value.trim();if(!old||!n)return alert('پرانا اور نیا نام منتخب / درج کریں');if(list(role).some(x=>x.name===n))return alert('یہ نام پہلے سے موجود ہے');let person=list(role).find(x=>x.name===old);person.name=n;data.cprEntries.forEach(c=>{if(role==='labor'&&c.labor===old)c.labor=n;if(role==='tractor'&&c.tractor===old)c.tractor=n});data.payments.forEach(p=>{if(p.role===role&&p.name===old)p.name=n});document.getElementById('renameNew').value='';save();renderAll();alert('نام تبدیل ہوگیا')}
 function saveRates(){let l=Number(document.getElementById('laborRate').value),t=Number(document.getElementById('tractorRate').value);if(l<0||t<0||!Number.isFinite(l)||!Number.isFinite(t))return alert('درست ریٹ درج کریں');data.laborRatePerMaund=l;data.tractorRatePerMaund=t;save();renderAll();alert('ریٹس محفوظ ہوگئے')}
+async function readCPRImage(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const status=document.getElementById('ocrStatus');
+ const btn=document.querySelector('button[onclick*="cprImage"]');
+ if(status)status.textContent='تصویر پڑھی جا رہی ہے، براہِ کرم انتظار کریں…';
+ if(btn)btn.disabled=true;
+ try{
+  if(!window.Tesseract){
+   await new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload=resolve;s.onerror=()=>reject(new Error('OCR لائبریری لوڈ نہیں ہو سکی۔ انٹرنیٹ چیک کریں۔'));
+    document.head.appendChild(s);
+   });
+  }
+  const result=await Tesseract.recognize(file,'eng');
+  const raw=String(result.data.text||'').replace(/\r/g,' ');
+  const flat=raw.replace(/\s+/g,' ').toUpperCase();
+  const dateMatch=flat.match(/DATE\s*[:.]?\s*(\d{1,2}[-\/]\d{1,2}[-\/]\d{4})/i);
+  const cprMatch=flat.match(/CPR\s*NO\.?\s*[:.]?\s*([0-9]{1,10})/i);
+  const weightMatch=flat.match(/NET\s*WEIGHT\s*[:.]?\s*([0-9,]{2,})/i);
+  let found=[];
+  if(dateMatch){
+   const parts=dateMatch[1].replace(/\//g,'-').split('-');
+   const iso=parts[2]+'-'+parts[1].padStart(2,'0')+'-'+parts[0].padStart(2,'0');
+   if(/^\d{4}-\d{2}-\d{2}$/.test(iso))document.getElementById('cprDate').value=iso;
+   found.push('تاریخ');
+  }
+  if(cprMatch){document.getElementById('cprNo').value=cprMatch[1];found.push('CPR نمبر')}
+  if(weightMatch){document.getElementById('cprWeight').value=weightMatch[1].replace(/,/g,'');found.push('وزن')}
+  if(found.length){
+   if(status)status.textContent='پڑھ لیا گیا: '+found.join('، ')+'. فارم چیک کریں، پھر CPR محفوظ کریں۔';
+   alert('تصویر سے '+found.join('، ')+' پڑھ لیا گیا۔ محفوظ کرنے سے پہلے تصدیق کر لیں۔');
+  }else{
+   if(status)status.textContent='تصویر سے مطلوبہ معلومات واضح نہیں پڑھ سکیں۔ روشنی میں سیدھی تصویر لے کر دوبارہ کوشش کریں۔';
+   alert('معلومات نہیں پڑھ سکیں۔ براہِ کرم خود فارم میں درج کریں۔');
+  }
+ }catch(err){
+  if(status)status.textContent='تصویر پڑھنے میں مسئلہ: '+(err.message||err);
+  alert('تصویر نہیں پڑھی جا سکی: '+(err.message||err));
+ }finally{
+  if(btn)btn.disabled=false;
+  event.target.value='';
+ }
+}
 function addCPR(){let plot=document.getElementById('cprPlot').value,no=document.getElementById('cprNo').value.trim(),date=document.getElementById('cprDate').value,w=Number(document.getElementById('cprWeight').value),amount=Number(document.getElementById('cprAmount').value||0);if(!plot||!no||!date||w<=0)return alert('پلاٹ، CPR نمبر، تاریخ اور درست وزن لازمی درج کریں');if(data.cprEntries.some(x=>x.plot===plot&&x.cpr===no))return alert('اس پلاٹ میں یہ CPR نمبر پہلے موجود ہے');data.cprEntries.push({plot,cpr:no,date,weight:w,amount,tractor:document.getElementById('cprTractor').value,labor:document.getElementById('cprLabor').value,laborRate:Number(data.laborRatePerMaund),tractorRate:Number(data.tractorRatePerMaund),note:document.getElementById('cprNote').value.trim()});['cprNo','cprWeight','cprAmount','cprNote'].forEach(id=>document.getElementById(id).value='');save();renderAll();alert('CPR محفوظ ہوگیا')}
 function shareCPR(i,channel){const c=data.cprEntries[i];if(!c)return;let raw=prompt('جس ڈرائیور، لیبر یا دوسرے شخص کو بھیجنا ہے اس کا موبائل نمبر درج کریں۔ نمبر محفوظ نہیں ہوگا:');if(raw===null)return;let phone=raw.replace(/\D/g,'');if(phone.startsWith('0'))phone='92'+phone.slice(1);if(phone.length<10||phone.length>15){alert('درست موبائل نمبر درج کریں۔ پاکستان کا نمبر 03XXXXXXXXX یا 923XXXXXXXXX لکھیں۔');return}const msg='گنا فصل CPR ریکارڈ\nپلاٹ: '+(c.plot||'—')+'\nCPR نمبر: '+(c.cpr||'—')+'\nتاریخ: '+(c.date||'—')+'\nوزن: '+money(c.weight)+' کلو\nرقم: '+money(c.amount)+' روپے\nٹریکٹر: '+(c.tractor||'—')+'\nلیبر: '+(c.labor||'—');if(channel==='whatsapp'){window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(msg),'_blank')}else{window.location.href='sms:'+phone+'?body='+encodeURIComponent(msg)}}
 function editCPR(i){
