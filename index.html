@@ -365,7 +365,25 @@ function renderAll(){
  document.getElementById('paymentRows').innerHTML=data.payments.map((x,i)=>'<tr><td>'+(x.role==='labor'?'لیبر':'ٹریکٹر')+'</td><td>'+esc(x.name)+'</td><td>'+esc(x.date||'تاریخ درج نہیں')+'</td><td>'+money(x.amount)+'</td><td>'+esc(x.note||'')+'</td><td><button class="blue" onclick="editPayment('+i+')">درستگی</button> <button class="red" onclick="deletePayment('+i+')">حذف</button></td></tr>').join('');
  renderAccounts();
 }
-function printSection(id){const section=document.getElementById(id);if(!section)return;document.querySelectorAll(".section").forEach(x=>x.classList.remove("print-target"));section.classList.add("print-target");document.body.classList.add("printing");const clean=()=>{document.body.classList.remove("printing");section.classList.remove("print-target");window.removeEventListener("afterprint",clean)};window.addEventListener("afterprint",clean);window.print();setTimeout(clean,1500)}
+function printSection(id){
+ const section=document.getElementById(id);
+ if(!section){alert('پرنٹ والا حصہ نہیں ملا۔');return}
+ if(typeof window.print!=='function'){alert('اس براؤزر میں پرنٹ کی سہولت دستیاب نہیں۔ Chrome میں ایپ کھولیں۔');return}
+ document.querySelectorAll(".section").forEach(x=>x.classList.remove("print-target"));
+ section.classList.add("print-target");
+ document.body.classList.add("printing");
+ let cleaned=false;
+ const clean=()=>{
+  if(cleaned)return;cleaned=true;
+  document.body.classList.remove("printing");
+  section.classList.remove("print-target");
+  window.removeEventListener("afterprint",clean);
+  window.removeEventListener("focus",clean);
+ };
+ window.addEventListener("afterprint",clean);
+ window.addEventListener("focus",clean);
+ try{window.print()}catch(err){clean();alert('پرنٹ شروع نہیں ہو سکا۔ Chrome میں دوبارہ کوشش کریں۔')}
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function addPlot(){let n=document.getElementById('plotName').value.trim();if(!n)return alert('پلاٹ کا نام لکھیں');if(data.plots.includes(n))return alert('یہ پلاٹ پہلے موجود ہے');data.plots.push(n);document.getElementById('plotName').value='';save();renderAll();alert('پلاٹ شامل ہوگیا')}
 function addWorker(){let role=document.getElementById('newRole').value,n=document.getElementById('newName').value.trim();if(!n)return alert('نام درج کریں');if(list(role).some(x=>x.name===n))return alert('یہ نام پہلے موجود ہے');list(role).push({name:n,paid:0});document.getElementById('newName').value='';save();renderAll();alert('نام شامل ہوگیا')}
