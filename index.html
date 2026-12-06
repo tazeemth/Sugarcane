@@ -83,6 +83,7 @@ label{display:block;font-weight:bold;font-size:14px}
 const SUPABASE_URL='https://gvigzswkwdehmamszslb.supabase.co';
 const SUPABASE_KEY='sb_publishable_5SFKxTPOQJKdDUnplSkE1A_iDh4e3Hf';
 const HAD_LOCAL_DATA=!!localStorage.getItem('sugarcane_2026_2027_v3');
+const LOCAL_SAFETY_KEY='sugarcane_2026_2027_local_safety_copy';
 let sbClient=null, cloudUser=null, cloudSyncTimer=null, cloudBusy=false, skipCloudSave=false;
 function cloudStatus(message){const el=document.getElementById('cloudStatus');if(el)el.textContent=message}
 function updateAuthUI(){
@@ -182,6 +183,7 @@ async function syncOnLogin(){
    if(hasLocal){
     data=mergeBackupData(data,row.backup_data);
     localStorage.setItem(KEY,JSON.stringify(data));
+     localStorage.setItem(LOCAL_SAFETY_KEY,JSON.stringify(data));
     localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));
     renderAll();
     const ok=await syncNow(false);
@@ -292,6 +294,9 @@ function removeExampleCPRs(d){
 function freezeMissingRates(d){if(!d||!Array.isArray(d.cprEntries))return d;d.cprEntries.forEach(c=>{if(c.laborRate===undefined)c.laborRate=Number(d.laborRatePerMaund);if(c.tractorRate===undefined)c.tractorRate=Number(d.tractorRatePerMaund)});return d;}
 let data;
 try{data=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){data=null}
+let safetyData=null;
+try{safetyData=JSON.parse(localStorage.getItem(LOCAL_SAFETY_KEY)||'null')}catch(e){safetyData=null}
+if(safetyData&&typeof safetyData==='object')data=data&&typeof data==='object'?mergeBackupData(data,safetyData):safetyData;
 if(!data||typeof data!=='object') data=seed;
 else{
  data.laborRatePerMaund=data.laborRatePerMaund??seed.laborRatePerMaund;
@@ -308,7 +313,8 @@ else{
  seed.payments.forEach(x=>{if(!data.payments.some(y=>y.role===x.role&&y.name===x.name&&Number(y.amount)===Number(x.amount)&&y.date===x.date&&y.note===x.note))data.payments.push(x)});
 }
 data=freezeMissingRates(removeExampleCPRs(data));
-function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));document.getElementById('saveStatus').textContent='آخری بار موبائل میں محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
+if(localStorage.getItem(KEY)){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_SAFETY_KEY,JSON.stringify(data))}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));localStorage.setItem(LOCAL_SAFETY_KEY,JSON.stringify(data));localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));document.getElementById('saveStatus').textContent='آخری بار موبائل میں محفوظ: '+new Date().toLocaleString('ur-PK');scheduleCloudSync()}
 function money(n){return Number(n||0).toLocaleString('en-PK',{maximumFractionDigits:2})}
 function list(role){return role==='labor'?data.laborers:data.tractors}
 function showTab(id,btn){
