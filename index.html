@@ -287,9 +287,7 @@ const KEY='sugarcane_2026_2027_v3';
 const LOCAL_UPDATED_KEY='sugarcane_2026_2027_local_updated';
 const seed={"laborRatePerMaund":30,"tractorRatePerMaund":50,"plots":["اوکاڑہ بیمہ","اوکاڑہ موڑ","اوکاڑہ وٹوچوک","اوکاڑہ کوٹ","اوکاڑہ دریا پار","اوکاڑہ کوٹھی","چنار موڈ","چنار بیمہ","چنار درپار","چنار کوٹ","چنار وٹو چوک","چنار کوٹھی"],"laborers":[{"name":"ننھا","paid":5000},{"name":"صدی","paid":30000},{"name":"صابر","paid":50000},{"name":"سہو","paid":0}],"tractors":[{"name":"ہستہ","paid":12000},{"name":"سخاوت","paid":30000},{"name":"کالی","paid":30000},{"name":"سہو","paid":0}],"cprEntries":[],"payments":[{"role":"labor","name":"ننھا","amount":5000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صدی","amount":30000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"labor","name":"صابر","amount":50000,"date":"","note":"Excel میں درج ایڈوانس"},{"role":"tractor","name":"ہستہ","amount":12000,"date":"2026-11-28","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-11-29","note":"Excel ادائیگی"},{"role":"tractor","name":"سخاوت","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-11-30","note":"Excel ادائیگی"},{"role":"tractor","name":"کالی","amount":15000,"date":"2026-12-02","note":"Excel ادائیگی"}]};
 function removeExampleCPRs(d){
- if(!d||!Array.isArray(d.cprEntries))return d;
- const examples=[['اوکاڑہ موڑ','628'],['اوکاڑہ موڑ','850'],['اوکاڑہ کوٹھی','398']];
- d.cprEntries=d.cprEntries.filter(x=>!examples.some(([p,n])=>x.plot===p&&String(x.cpr)===n));
+ // Never delete CPR records from a user's local or imported backup.
  return d;
 }
 function freezeMissingRates(d){if(!d||!Array.isArray(d.cprEntries))return d;d.cprEntries.forEach(c=>{if(c.laborRate===undefined)c.laborRate=Number(d.laborRatePerMaund);if(c.tractorRate===undefined)c.tractorRate=Number(d.tractorRatePerMaund)});return d;}
