@@ -150,46 +150,65 @@ async function resendConfirmation(){
  }catch(e){cloudStatus('ای میل نہیں بھیجی جا سکی: '+(e.message||e));alert('ای میل نہیں بھیجی جا سکی: '+(e.message||e))}
 }
 function syncChoiceKey(){return 'sugarcane_sync_choice_'+(cloudUser?.id||'');}
+function mergeBackupData(localData,cloudData){
+ const local=localData&&typeof localData==='object'?localData:{};
+ const cloud=cloudData&&typeof cloudData==='object'?cloudData:{};
+ const merged={...cloud,...local};
+ const mergeBy=(a,b,keyFn)=>{
+  const out=[],seen=new Set();
+  [...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].forEach(item=>{
+   const key=keyFn(item);
+   if(!seen.has(key)){seen.add(key);out.push(item)}
+  });
+  return out;
+ };
+ merged.cprEntries=mergeBy(local.cprEntries,cloud.cprEntries,x=>String(x.plot??'')+'|'+String(x.cpr??''));
+ merged.payments=mergeBy(local.payments,cloud.payments,x=>[x.role,x.name,x.amount,x.date,x.note].map(v=>String(v??'')).join('|'));
+ merged.plots=mergeBy(local.plots,cloud.plots,x=>String(x));
+ merged.laborers=mergeBy(local.laborers,cloud.laborers,x=>String(x.name??''));
+ merged.tractors=mergeBy(local.tractors,cloud.tractors,x=>String(x.name??''));
+ if(!Number.isFinite(Number(local.laborRatePerMaund)))merged.laborRatePerMaund=cloud.laborRatePerMaund;
+ if(!Number.isFinite(Number(local.tractorRatePerMaund)))merged.tractorRatePerMaund=cloud.tractorRatePerMaund;
+ return freezeMissingRates(removeExampleCPRs(merged));
+}
 async function syncOnLogin(){
  if(!cloudUser||cloudBusy)return;
- cloudBusy=true;cloudStatus('کلاؤڈ بیک اَپ چیک ہو رہا ہے…');
+ cloudBusy=true;cloudStatus('موبائل اور کلاؤڈ کے ریکارڈ ملائے جا رہے ہیں…');
  try{
   const {data:row,error}=await sbClient.from('sugarcane_backup').select('backup_data,updated_at').eq('user_id',cloudUser.id).maybeSingle();
   if(error)throw error;
+  const hasLocal=!!localStorage.getItem(KEY);
   if(row&&row.backup_data){
-   const localStamp=Number(localStorage.getItem(LOCAL_UPDATED_KEY)||0);
-   const cloudStamp=Date.parse(row.updated_at||'')||0;
-   if(localStamp>cloudStamp){
-    const ok=await syncNow();
+   if(hasLocal){
+    data=mergeBackupData(data,row.backup_data);
+    localStorage.setItem(KEY,JSON.stringify(data));
+    localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));
+    renderAll();
+    const ok=await syncNow(false);
     if(ok)localStorage.setItem(syncChoiceKey(),'local');
-    cloudStatus(ok?'موبائل کا نیا ریکارڈ کلاؤڈ میں محفوظ ہوگیا۔':'موبائل کا نیا ریکارڈ کلاؤڈ میں محفوظ نہیں ہو سکا؛ موبائل میں موجود ہے۔');
+    cloudStatus(ok?'موبائل اور کلاؤڈ کے تمام CPR ریکارڈ یکجا اور محفوظ ہوگئے۔':'تمام دستیاب ریکارڈ موبائل میں یکجا محفوظ ہیں؛ کلاؤڈ بیک اَپ کنکشن ملنے پر ہوگا۔');
    }else{
-   const choice=localStorage.getItem(syncChoiceKey());
-   if(choice==='cloud'||(!choice&&!HAD_LOCAL_DATA)){
-    skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
-    const ok=await syncNow();
+    skipCloudSave=true;
+    data=freezeMissingRates(removeExampleCPRs(row.backup_data));
+    localStorage.setItem(KEY,JSON.stringify(data));
+    localStorage.setItem(LOCAL_UPDATED_KEY,String(Date.now()));
+    skipCloudSave=false;
+    renderAll();
+    const ok=await syncNow(false);
     if(ok)localStorage.setItem(syncChoiceKey(),'cloud');
-    cloudStatus(ok?'کلاؤڈ سے آپ کا ریکارڈ واپس آ گیا ہے۔':'کلاؤڈ ریکارڈ بحال ہوا، مگر بیک اَپ کی تصدیق نہ ہو سکی۔');
-   }else if(choice==='local'){
-    const ok=await syncNow();
-    cloudStatus(ok?'آپ کا موبائل ریکارڈ کلاؤڈ میں محفوظ ہے۔':'موبائل ریکارڈ کا بیک اَپ نہیں ہو سکا۔');
-   }else{
-    const useCloud=confirm('آپ کے اکاؤنٹ میں پہلے سے کلاؤڈ بیک اَپ موجود ہے۔ OK دبائیں تو کلاؤڈ والا ریکارڈ اس موبائل پر آئے گا۔ Cancel دبائیں تو اس موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگا۔');
-    if(useCloud){
-     skipCloudSave=true;data=freezeMissingRates(removeExampleCPRs(row.backup_data));localStorage.setItem(KEY,JSON.stringify(data));skipCloudSave=false;renderAll();
-     const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'cloud');
-     cloudStatus(ok?'کلاؤڈ بیک اَپ بحال ہوگیا۔':'کلاؤڈ بیک اَپ بحال ہوا، مگر تصدیق نہ ہو سکی۔');
-    }else{
-     const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
-    }
-   }
+    cloudStatus(ok?'کلاؤڈ سے مکمل ریکارڈ موبائل میں بحال ہوگیا۔':'کلاؤڈ ریکارڈ موبائل میں بحال ہوا؛ بیک اَپ بعد میں ہوگا۔');
    }
   }else{
-   const ok=await syncNow();if(ok)localStorage.setItem(syncChoiceKey(),'local');
-   cloudStatus(ok?'آپ کا موجودہ ریکارڈ پہلی بار کلاؤڈ میں محفوظ ہو گیا۔':'پہلا کلاؤڈ بیک اَپ محفوظ نہیں ہو سکا۔');
+   const ok=await syncNow(false);
+   if(ok)localStorage.setItem(syncChoiceKey(),'local');
+   cloudStatus(ok?'موبائل کا موجودہ ریکارڈ کلاؤڈ میں محفوظ ہوگیا۔':'موبائل میں ریکارڈ محفوظ ہے؛ کلاؤڈ بیک اَپ بعد میں ہوگا۔');
   }
- }catch(e){skipCloudSave=false;cloudStatus('بیک اَپ میں مسئلہ: '+(e.message||e));console.error(e)}
- finally{cloudBusy=false}
+ }catch(e){
+  skipCloudSave=false;
+  cloudStatus('کلاؤڈ سے رابطہ نہیں ہو سکا؛ موبائل کا ریکارڈ برقرار ہے۔ دوبارہ کوشش ہوگی۔');
+  console.error(e);
+  if(localStorage.getItem(PENDING_SYNC_KEY))scheduleCloudRetry();
+ }finally{cloudBusy=false}
 }
 const PENDING_SYNC_KEY='sugarcane_2026_2027_pending_cloud_sync';
 async function syncNow(showError=false){
