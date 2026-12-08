@@ -361,7 +361,7 @@ function renderDashboardRows(){
  const rows=data.cprEntries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).filter(x=>!q||[x.plot,x.cpr,x.date,x.tractor,x.labor].some(v=>String(v??'').toLocaleLowerCase().includes(q)));
  document.getElementById('recentRows').innerHTML=rows.length?rows.map(x=>{
   const i=data.cprEntries.indexOf(x),f=cprFinancials(x);
-  return '<tr><td>'+esc(x.plot)+'</td><td>'+esc(x.cpr)+'</td><td>'+esc(x.date)+'</td><td>'+money(x.weight)+'</td><td>'+money(f.maund)+'</td><td>'+money(x.amount)+'</td><td>'+money(f.cost)+'</td><td>'+esc(x.tractor||'—')+'</td><td>'+esc(x.labor||'—')+'</td><td><button class="blue" onclick="shareCPR('+i+',\'whatsapp\')">WhatsApp</button> <button class="gray" onclick="shareCPR('+i+',\'sms\')">SMS</button></td></tr>';
+  return '<tr><td>'+esc(x.plot)+'</td><td>'+esc(x.cpr)+'</td><td>'+esc(x.date)+'</td><td>'+money(x.weight)+'</td><td>'+money(f.maund)+'</td><td>'+money(x.amount)+'</td><td>'+money(f.cost)+'</td><td>'+esc(x.tractor||'—')+'</td><td>'+esc(x.labor||'—')+'</td><td><button class="blue" onclick="shareCPR('+i+','+String.fromCharCode(38)+'quot;whatsapp'+String.fromCharCode(38)+'quot;)">WhatsApp</button> <button class="gray" onclick="shareCPR('+i+','+String.fromCharCode(38)+'quot;sms'+String.fromCharCode(38)+'quot;)">SMS</button></td></tr>';
  }).join(''):'<tr><td colspan="10">کوئی ریکارڈ نہیں ملا</td></tr>';
 }
 function renderAll(){
