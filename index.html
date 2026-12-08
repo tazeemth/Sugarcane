@@ -355,7 +355,15 @@ function renderWeightChart(){
  el.innerHTML=rows.map(x=>'<div class="chart-row"><strong>'+esc(x.name)+'</strong><div class="chart-track"><div class="chart-bar" style="width:'+Math.max(1,x.weight/max*100)+'%"></div></div><span class="chart-value">'+money(x.weight)+' کلو</span></div>').join('');
 }
 function cprFinancials(c){const maund=Number(c.weight||0)/40,laborRate=Number(c.laborRate??data.laborRatePerMaund??0),tractorRate=Number(c.tractorRate??data.tractorRatePerMaund??0),cost=maund*(laborRate+tractorRate);return {maund,cost}}
-function renderDashboardRows(){const input=document.getElementById('dashboardSearch');const q=(input?.value||'').trim().toLocaleLowerCase();const rows=data.cprEntries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).filter(x=>!q||[x.plot,x.cpr,x.date,x.tractor,x.labor].some(v=>String(v??'').toLocaleLowerCase().includes(q)));document.getElementById('recentRows').innerHTML=rows.length?rows.map(x=>{const i=data.cprEntries.indexOf(x),f=cprFinancials(x);return '<tr><td>'+esc(x.plot)+'</td><td>'+esc(x.cpr)+'</td><td>'+esc(x.date)+'</td><td>'+money(x.weight)+'</td><td>'+money(f.maund)+'</td><td>'+money(x.amount)+'</td><td>'+money(f.cost)+'</td><td>'+esc(x.tractor||'—')+'</td><td>'+esc(x.labor||'—')+'</td><td><button class="blue" onclick="shareCPR('+i+',\\'whatsapp\\')">WhatsApp</button> <button class="gray" onclick="shareCPR('+i+',\\'sms\\')">SMS</button></td></tr>'}).join(''):'<tr><td colspan="10">کوئی ریکارڈ نہیں ملا</td></tr>'}
+function renderDashboardRows(){
+ const input=document.getElementById('dashboardSearch');
+ const q=(input?.value||'').trim().toLocaleLowerCase();
+ const rows=data.cprEntries.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).filter(x=>!q||[x.plot,x.cpr,x.date,x.tractor,x.labor].some(v=>String(v??'').toLocaleLowerCase().includes(q)));
+ document.getElementById('recentRows').innerHTML=rows.length?rows.map(x=>{
+  const i=data.cprEntries.indexOf(x),f=cprFinancials(x);
+  return '<tr><td>'+esc(x.plot)+'</td><td>'+esc(x.cpr)+'</td><td>'+esc(x.date)+'</td><td>'+money(x.weight)+'</td><td>'+money(f.maund)+'</td><td>'+money(x.amount)+'</td><td>'+money(f.cost)+'</td><td>'+esc(x.tractor||'—')+'</td><td>'+esc(x.labor||'—')+'</td><td><button class="blue" onclick="shareCPR('+i+',\\'whatsapp\\')">WhatsApp</button> <button class="gray" onclick="shareCPR('+i+',\\'sms\\')">SMS</button></td></tr>';
+ }).join(''):'<tr><td colspan="10">کوئی ریکارڈ نہیں ملا</td></tr>';
+}
 function renderAll(){
  document.getElementById('laborRate').value=data.laborRatePerMaund;document.getElementById('tractorRate').value=data.tractorRatePerMaund;
  opts(document.getElementById('cprPlot'),data.plots,'پلاٹ منتخب کریں');opts(document.getElementById('cprTractor'),data.tractors.map(x=>x.name),'ٹریکٹر منتخب کریں');opts(document.getElementById('cprLabor'),data.laborers.map(x=>x.name),'لیبر منتخب کریں');
